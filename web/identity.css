@@ -1,0 +1,129 @@
+*{box-sizing:border-box}
+:root{--ink:#402f30;--paper:#fffaf0;--sun:#ffce57;--border:2px solid var(--ink)}
+body{margin:0;color:var(--ink);font:16px/1.55 "Microsoft YaHei",sans-serif;background:radial-gradient(#acd9cb 1.4px,transparent 1.6px) 0 0/22px 22px,#d4f1e7}
+header,main{width:min(1040px,94%);margin:18px auto}
+header,.row,.players,.tools{display:flex;align-items:center;gap:10px}
+header,.tools{justify-content:space-between}
+a,button,input{font:inherit;color:inherit}
+a{text-decoration:none;font-weight:bold}
+button,input,dialog,.panel,article{background:var(--paper);border:var(--border);border-radius:15px;padding:10px 16px;min-width:0}
+button,.panel,dialog{box-shadow:0 4px var(--ink)}
+button{cursor:pointer;white-space:nowrap;font-weight:bold;transition:.15s}
+button:enabled:hover{background:#ffe7a9;transform:translateY(-2px)}
+button:enabled:active{box-shadow:none;transform:translateY(3px)}
+button:disabled{opacity:.55;cursor:default}
+header button,.tools button,article button{font-size:14px;padding:7px 12px}
+input{width:100%;background:white;outline-color:#f27b52}
+#home,dialog{width:min(420px,100%);margin:auto}
+.hero{display:block;width:90%;margin:0 auto -8%;position:relative}
+.panel{position:relative;text-align:center;padding:22px 8%;border-radius:28px;box-shadow:0 7px var(--ink)}
+h1,h2,p{margin:0 0 12px}
+h1{font-size:50px;letter-spacing:3px;line-height:1.25;font-weight:1000}
+h1 span{color:#ef694a}
+label{display:block;text-align:left;font-weight:bold;font-size:14px;margin:20px 0 13px}
+label input{margin-top:6px;font-size:16px}
+.primary,#join{background:var(--sun);font-size:18px}
+.primary{width:100%}
+#join{background:#c8bcff;padding-inline:25px}
+.split,small{display:block;font-size:13px;color:#735e57;margin-top:20px}
+.split{margin-bottom:12px}
+dialog{width:min(380px,93%);padding:24px}
+dialog::backdrop{background:#201a2566}
+#game{margin:32px auto}
+.tools,.players,.actions{flex-wrap:wrap}
+.players{margin:16px 0;align-items:stretch}
+article{flex:1 1 135px;text-align:center;overflow-wrap:anywhere}
+article b{display:block}
+.mine{background:#ffe29b}
+.board{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+.deck{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:16px}
+.deck button{background:#fffdf5;padding:7px 0;font-size:14px}
+.deck i{display:block;font:normal clamp(24px,3.4vw,42px)/1.4 "Segoe UI Emoji",sans-serif}
+.deck .down{background:repeating-linear-gradient(45deg,#a6c9c4 0 7px,#bbd9d4 7px 14px);box-shadow:none;color:#405958}
+.choosing button{background:#ffe79d}
+aside,.box{padding:16px;border:var(--border);border-radius:20px;background:var(--paper);overflow-wrap:anywhere}
+aside p{margin:10px 0;font-size:14px}
+aside .row button{padding:9px}
+aside h3{margin:12px 0}
+#toast{position:fixed;bottom:6%;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 20px;border-radius:15px;z-index:3;text-align:center}
+@media(max-width:850px){.board{display:flex;flex-direction:column}.board>*{width:100%}.deck{grid-template-columns:repeat(4,1fr);gap:8px}.deck button{padding:4px 0}.players{gap:6px}article{flex-basis:105px;padding:6px;font-size:14px}.tools{gap:5px}.tools button{padding:6px 8px}#game{margin:15px auto}header{margin:10px auto}.panel{padding:18px 6%}h1{font-size:40px}aside{order:-1}aside p{margin:5px 0}}
+@media(max-height:740px){.hero{width:66%;margin-bottom:-6%}label{margin:10px 0}.split,small{margin-top:14px}}
+#editor{width:min(600px,95%);max-height:90dvh}
+textarea{box-sizing:border-box;width:100%;border:var(--border);border-radius:12px;font:inherit;padding:10px;resize:vertical;margin-bottom:8px}
+#previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin:16px 0}
+#previews button,.deck button{white-space:normal;overflow-wrap:anywhere;padding:6px 3px}
+#previews button{width:100%;font-size:14px}
+#previews img,.deck img,article img{display:block;object-fit:contain;width:100%;height:58px;margin:0 auto 4px;border-radius:8px}
+#previews .remove{font-size:12px;box-shadow:none;border:none;color:#98452e}
+#hint{color:#9c3018}
+.options{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:16px 0 22px}
+.options button{padding:8px;font-size:15px}
+#game .panel{padding:18px 5%}
+.rankline{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #c4ac91;padding:8px;overflow-wrap:anywhere;text-align:left}
+.rankline strong{white-space:nowrap}
+#game .panel p{margin:12px 0}
+article em{display:block;font-style:normal;font-size:14px;color:#79420a}
+#game article{min-width:0}
+#game .box{min-width:0}
+#game .board{grid-template-columns:minmax(0,1fr) 300px}
+#game .deck{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:850px){#game .deck{grid-template-columns:repeat(4,minmax(0,1fr))}.deck img{height:46px}}
+#connection{padding:4px 9px;color:#145746;background:#ebfff2;box-shadow:none;font-size:13px}
+#connection:before{content:"● ";color:#238263}
+#connection[data-mode=wait]{background:#ffe9a1;color:#674513}
+#connection[data-mode=error]{background:#ffe3dd;color:#992d14}
+#connection:not([data-mode=ok]):before{color:inherit}
+#historyBox{width:min(620px,94%);padding:16px;overflow:hidden}
+#historyBox h2{margin:0;font-size:20px}
+#historyBtn{background:#ede8ff}
+#fullLog,#recentLog,.pending{overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
+#fullLog{max-height:68dvh;font-size:18px;margin-top:14px}
+#recentLog{max-height:34dvh;font-size:16px}
+.entry,.event{border-top:1px solid #ddcfbc;padding:9px 2px}
+.entry span,.event{color:#735747;font-size:.92em}
+.entry strong{background:#ffecbb;border-radius:7px;padding:1px 7px;font-size:15px}
+.entry strong[data-answer=是]{background:#cceede;color:#11533b}
+.entry strong[data-answer=否]{background:#ffded8;color:#902f20}
+.pending{max-height:28dvh}
+.pending:empty,#recentLog:empty{display:none}
+.pending .row{margin-bottom:7px}
+.playing header,.playing main,.playing #game{margin:8px auto}
+.playing .players{display:grid;grid-template-columns:repeat(var(--seats),minmax(0,1fr));margin:10px 0;gap:6px}
+.playing article{padding:5px 2px;font-size:14px;line-height:1.4}
+.playing article img{height:32px}
+.playing .progress{font-size:14px;margin:6px 0}
+.progress p{margin:0}
+.playing #game .board{gap:12px;grid-template-columns:minmax(0,1fr) minmax(314px,34%)}
+.playing aside,.playing .box{padding:12px}
+.playing aside p{font-size:16px}
+.playing #ask{margin:9px 0}
+.playing #question,.playing aside .row button{padding:6px 9px}
+.playing .deck{margin-top:12px;gap:9px}
+.playing .deck button{padding:4px 1px;line-height:1.3}
+.playing .deck i{font-size:clamp(26px,5vh,42px);line-height:1.2}
+.playing .deck img{height:clamp(32px,6vh,55px)}
+@media(max-width:850px){
+ .playing main,.playing header{width:96%;margin:5px auto}
+ .playing #game{margin:5px auto}
+ .playing header button,.playing .tools button{padding:5px 8px;font-size:13px}
+ .playing .players{grid-template-columns:repeat(min(4,var(--seats)),minmax(0,1fr));margin:7px 0;gap:4px}
+ .playing article{padding:3px 1px;font-size:13px;border-radius:10px}
+ .playing article .score{display:none}
+ .playing article em{font-size:12px}
+ .playing article img{height:24px}
+ .playing .progress{font-size:12px}
+ .playing .board{gap:8px}
+ .playing aside,.playing .box{padding:8px;border-radius:14px}
+ .playing #game .deck{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px 4px;margin-top:9px}
+ .playing .deck button{font-size:12px;border-radius:9px;padding:3px 0;min-height:46px;box-shadow:0 2px var(--ink)}
+ .playing .deck i{font-size:clamp(23px,6vw,32px)}
+ .playing #ask{margin:6px 0}
+ .playing .pending{max-height:114px}
+ #recentLog{max-height:72px}
+ #recentLog p{margin:0;font-size:14px}
+ .entry,.event{padding:4px 1px}
+ .playing #left{font-size:14px}
+ .playing .tools{font-size:14px}
+ .playing #guess{font-size:15px}
+}
+@media(max-width:335px){.playing #game .deck{grid-template-columns:repeat(4,minmax(0,1fr))}}

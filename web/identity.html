@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贴贴猜猜 · 小小的面包</title>
+<link rel="stylesheet" href="identity.css?v=3">
+<header><a href="/#games">‹　游戏大厅</a><button hidden id="connection" aria-live="polite" title="点击重新同步"></button><button id="help">？ 玩法</button></header>
+<main>
+<section id="home">
+<svg viewBox="0 0 400 175" aria-hidden="true" class="hero">
+<g stroke="#402f30" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#ffce57" d="M38 60q0 18 16 20-16 3-16 21-4-18-18-21 15-3 18-20M353 19q0 17 14 19-14 3-14 18-3-15-15-18 12-2 15-19"/>
+<g transform="rotate(-10 130 105)">
+<path fill="#f8b467" d="M62 161V96C21 42 98 31 122 36C160 22 236 64 193 98V161Z"/>
+<path fill="#fff1cd" stroke="none" d="M74 155V90Q40 45 124 47Q206 45 181 90V155Z"/>
+<rect x="99" y="9" width="60" height="69" rx="10" fill="#ff8974"/>
+<path fill="#fffdf3" d="m129 20 7 15 16 2-12 11 3 17-14-8-15 8 4-17-12-11 16-2Z"/>
+<path d="M99 105v6m58-6v6m-36 7q6 10 14 0" stroke-width="6"/>
+<path stroke="#ffa28b" d="M81 118h9m76 0h9" stroke-width="9"/>
+</g>
+<g transform="rotate(10 270 108)">
+<path fill="#fffdf3" d="M209 161Q176 134 201 90L208 39Q211 30 243 63Q269 57 298 64L330 36Q338 32 338 92Q365 142 326 161Z"/>
+<rect x="241" y="10" width="60" height="69" fill="#bda7ff" rx="10"/>
+<path d="M260 35C258 15 298 23 274 43L271 48M271 61v1" stroke-width="7" fill="none"/>
+<path d="M232 111l10-6-10-5m66 0 10 5-10 6m-40 4q5 11 12 0 6 11 12 0" fill="none"/>
+<path stroke="#ffa28b" d="M219 119h9m84 0h9" stroke-width="9"/>
+</g>
+<path d="M190 23l5 11m15-18-1 14m21-6-8 11M357 92l13-9m-9 26 17 4" />
+</g></svg>
+<div class="panel">
+<h1>贴贴<span>猜猜</span></h1>
+<p>看得见朋友的牌，猜得出自己吗？</p>
+<form id="entry">
+<label>你的昵称<input id="nick" maxlength="10" required placeholder="起个名字吧" autocomplete="nickname"></label>
+<button class="primary" id="create">创建房间</button>
+<div class="split">或加入朋友的房间</div>
+<div class="row"><input id="code" inputmode="numeric" maxlength="6" aria-label="房间号" placeholder="6 位房间号"><button id="join">加入</button></div>
+</form>
+<small>2 – 8 人　·　动物 / 自定义　·　多人在线</small>
+</div></section>
+<section id="game" hidden></section></main>
+<dialog id="rules"><h2>怎么玩？</h2>
+<p>邀请 2–8 人，房主开始发牌。每人随机抽到一张不同的身份牌，你只能看到朋友的牌。</p>
+<p>随时问一个是非题，比如「我有翅膀吗？」。朋友按你的身份回答，点击候选牌排除，再点一次恢复。</p>
+<p>点「猜身份」再选牌确认。按猜对的先后顺序计分：首位得开局人数对应的分数，此后每名少 1 分。猜对后仍能回答问题。猜错后要再获得一次明确回答才能猜。房主可以继续发牌。</p>
+<p>全部猜对后结算。有人猜对后，房主也可提前结算，未猜对者得 0 分。总分跨轮累计。</p>
+<p>房主可在开局前编辑 8～24 张牌，牌名必填，图片可选。应用后全房间可见。</p>
+<form method="dialog"><button class="primary">知道啦</button></form></dialog>
+<dialog id="editor">
+<div class="tools"><h2>自定义牌组</h2><button id="cancel">关闭</button></div>
+<p>每行一个牌名，共 8～24 张。点卡片配图或换图。</p>
+<textarea id="names" rows="5" maxlength="800" placeholder="输入或粘贴牌名，每行一张"></textarea>
+<div class="tools"><b id="count"></b><button id="load">读取上次保存</button></div>
+<div id="previews"></div>
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<p id="hint" role="alert"></p>
+<button id="apply" class="primary">保存并应用到房间</button>
+</dialog>
+<dialog id="historyBox" aria-labelledby="historyTitle">
+<div class="tools"><h2 id="historyTitle">问答记录</h2><button id="closeHistory">关闭</button></div>
+<div id="fullLog"></div>
+</dialog>
+<div role="status" id="toast" hidden></div>
+<script src="identity.js?v=3"></script></html>
