@@ -5,58 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>命悬一线 · 二次元线</title>
   <link rel="stylesheet" href="ito.css" />
+  <link rel="stylesheet" href="ito-print.css">
 </head>
-<body>
-  <div class="ito-bg-grid" aria-hidden="true"></div>
-
+<body class="page-ito">
   <div class="ito-app">
-    <header class="ito-header">
-      <nav class="ito-nav">
-        <a href="index.html">← 首页</a>
-        <a href="werewolf.html">狼人杀</a>
-        <a href="draw.html">抽签</a>
-      </nav>
-      <div class="ito-brand">
-        <div class="ito-badge-top">ITO · ANIME ONLINE</div>
-        <h1>命悬一线 · 二次元线</h1>
-      </div>
-      <div class="ito-header-right">
-        <button id="btn-rules-modal" class="btn-chip" type="button">玩法说明</button>
-      </div>
+    <header class="mast">
+      <a href="./#games" class="imprint" aria-label="返回游戏大厅">
+        <svg width="42" height="32" viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M1 24C16 24 22 4 32 4S42 23 29 23 13 3 7 9C-1 18 17 35 41 20"/></svg> ITO
+      </a>
+      <nav aria-label="站点入口"><a href="./#games">游戏大厅</a><a href="werewolf.html">狼人杀</a><a hidden style="display:none" href="draw.html">抽签</a></nav>
+      <button id="btn-rules-modal" type="button"><b>?</b> 玩法说明</button>
     </header>
-
-    <!-- 1. 大厅视图 -->
     <main id="view-lobby" class="view">
-      <section class="lobby-hero card">
-        <p>不能直接报数字！选好你的 <strong>Q 版形象</strong> 围坐圆桌，用<strong>内置二次元角色</strong>或<strong>校园/日常/游戏线索</strong>暗示秘密数值（1～100）。</p>
-      </section>
-
-      <section class="card avatar-lobby-card" style="margin-bottom:16px;">
-        <div class="avatar-picker-head">
-          <h3>🧸 先选你的 Q 版形象（建房或加入时自动带上，进房后也可随时切换）</h3>
-          <span id="lobby-avatar-label" class="tag">已选：小黑猫</span>
-        </div>
-        <div id="lobby-avatar-picker" class="avatar-picker-grid"></div>
-        <div class="color-picker-row">
-          <span class="hint" style="font-weight:800;">🎨 换配色：</span>
-          <div id="lobby-color-swatches" class="color-swatches"></div>
-          <label class="custom-color-label" title="自由选色">
-            <input id="lobby-color-custom" type="color" value="#f7d046" />
-            <span>自定义</span>
+      <div class="spread">
+        <section class="cover">
+          <div class="edition">二次元线 <i></i> 02 — 20 人</div>
+          <h1>命悬<em>一</em>线</h1>
+          <p>藏好数字，选一个角色试试彼此的默契。</p>
+          <img class="cover-art" src="ito-thread.svg" alt="黑猫跃过连接 1 和 100 两张牌的红线" width="660" height="348" fetchpriority="high">
+        </section>
+        <section class="ticket" aria-label="房间入口">
+          <div class="entry-switch">
+            <button id="pick-join" aria-pressed="true" aria-controls="entry-join">加入房间</button>
+            <button id="pick-create" aria-pressed="false" aria-controls="entry-create">创建房间</button>
+          </div>
+          <button id="open-portrait" type="button" aria-haspopup="dialog">
+            <span id="portrait-art" aria-hidden="true"></span><span id="lobby-avatar-label"></span><span>换形象 ↗</span>
+          </button>
+          <div id="entry-join">
+          <label class="field">
+            <span>房间号 · 6 位</span>
+            <input id="join-code" class="code-input" type="text" maxlength="6" placeholder="ABCDEF" />
           </label>
-        </div>
-      </section>
-
-      <div class="lobby-grid">
-        <section class="card">
-          <h2>🏠 创建房间</h2>
           <label class="field">
             <span>你的昵称</span>
-            <input id="create-name" type="text" maxlength="20" placeholder="例如：阿宅一号" />
+            <input id="join-name" type="text" maxlength="20" placeholder="输入昵称" />
+          </label>
+          <button id="btn-join-room" class="btn-primary btn-block" type="button">加入房间</button>
+          <div id="join-msg" class="msg" role="status"></div>
+          </div>
+          <div id="entry-create" hidden>
+          <label class="field">
+            <span>你的昵称</span>
+            <input id="create-name" type="text" maxlength="20" placeholder="输入昵称" />
           </label>
           <label class="field">
             <span>房间名称（可选）</span>
-            <input id="create-room-name" type="text" maxlength="30" placeholder="周末线上二次元团建" />
+            <input id="create-room-name" type="text" maxlength="30" placeholder="给这场游戏取个名字" />
           </label>
           <div class="field-row">
             <label class="field">
@@ -65,7 +60,7 @@
               </span>
               <select id="create-mode">
                 <option value="coop">蛛丝 · 合作排序</option>
-                <option value="pair">红线 · 找搭档凑 100</option>
+                <option value="pair">红线 · 配对</option>
               </select>
             </label>
             <label class="field">
@@ -73,7 +68,7 @@
                 <span class="help-tip" tabindex="0" data-tip="团建积分：不淘汰，每处正序 +1、全对额外 +3；经典 3 血：排错扣血，归零提前结束，全对回 1 血。">?</span>
               </span>
               <select id="create-scoring">
-                <option value="party">团建积分（不淘汰）</option>
+                <option value="party">团建积分</option>
                 <option value="classic">经典 3 血闯关</option>
               </select>
             </label>
@@ -83,13 +78,14 @@
               <span class="help-tip" tabindex="0" data-tip="可选择二次元、游戏、日常生活、校园生活或文学名著题库，开局后将从所选题库随机抽题。">?</span>
             </span>
             <select id="create-theme-pack">
-              <option value="anime" selected>🎴 二次元 / 动漫（默认）</option>
-              <option value="game">🎮 游戏玩家</option>
-              <option value="party">🏠 日常生活</option>
-              <option value="campus">🏫 校园生活</option>
-              <option value="literature">📚 文学名著 & 经典</option>
+              <option value="anime" selected>二次元 / 动漫</option>
+              <option value="game">游戏玩家</option>
+              <option value="party">日常生活</option>
+              <option value="campus">校园生活</option>
+              <option value="literature">文学名著 & 经典</option>
             </select>
           </label>
+          <details><summary>局数、计时与附加规则</summary>
           <div class="field-row field-row-3">
             <label class="field">
               <span>总局数</span>
@@ -126,27 +122,32 @@
               </span>
             </label>
           </div>
-          <button id="btn-create-room" class="btn-primary btn-block" type="button">创建房间并进入</button>
-          <div id="create-msg" class="msg"></div>
-        </section>
-
-        <section class="card">
-          <h2>🚪 加入房间</h2>
-          <label class="field">
-            <span>6 位房间号</span>
-            <input id="join-code" class="code-input" type="text" maxlength="6" placeholder="ABCDEF" />
-          </label>
-          <label class="field">
-            <span>你的昵称</span>
-            <input id="join-name" type="text" maxlength="20" placeholder="输入和别人不同的昵称" />
-          </label>
-          <button id="btn-join-room" class="btn-secondary btn-block" type="button">加入房间</button>
-          <div id="join-msg" class="msg"></div>
-          <div class="tip-box">
-            <strong>小贴士：</strong> 推荐搭配腾讯会议 / Discord / 微信语音边聊边排，节目效果拉满。
+          </details>
+          <button id="btn-create-room" class="btn-primary btn-block" type="button">创建房间</button>
+          <div id="create-msg" class="msg" role="status"></div>
           </div>
         </section>
       </div>
+      <footer class="legend">
+        <div><b>01</b><h2>蛛丝排序</h2><p>根据线索，把大家的牌从小到大排列。</p></div>
+        <div><b>02</b><h2>红线配对</h2><p>找到搭档，让两张牌之和接近但不超过 100。</p></div>
+      </footer>
+      <dialog id="portrait" aria-labelledby="portrait-heading">
+        <div class="avatar-picker-head">
+          <h3 id="portrait-heading">选择形象</h3>
+          <button type="button" id="portrait-done" class="btn-primary">完成</button>
+        </div>
+        <div id="lobby-avatar-picker" class="avatar-picker-grid"></div>
+        <div class="color-picker-row">
+          <span class="hint" style="font-weight:800;">配色</span>
+          <div id="lobby-color-swatches" class="color-swatches"></div>
+          <label class="custom-color-label" title="自由选色">
+            <input id="lobby-color-custom" type="color" value="#f7d046" />
+            <span>自定义</span>
+          </label>
+        </div>
+      </dialog>
+
     </main>
 
     <!-- 2. 房间视图 -->
@@ -168,27 +169,8 @@
               <span>我：<strong id="me-name-display">-</strong></span>
             </div>
           </div>
-          <button id="btn-leave-room" class="btn-ghost" type="button">退出</button>
-        </div>
-      </section>
-
-      <!-- 圆桌围坐舞台（所有房间阶段都显示） -->
-      <section id="roundtable-section" class="card roundtable-card">
-        <div class="stage-toolbar">
-          <div class="stage-toolbar-left">
-            <span id="stage-mode-badge" class="rt-stage-badge">3D STAGE</span>
-            <span id="stage-hint-text" class="stage-hint">拖拽旋转视角 · 滚轮缩放</span>
-          </div>
-          <button id="btn-toggle-3d" class="btn-chip btn-toggle-3d" type="button" title="切换 3D / 2D 舞台">切换 2D</button>
-        </div>
-        <div id="roundtable-3d-host" class="scene3d-host"></div>
-        <div id="roundtable-2d-stage" class="roundtable-stage hidden">
-          <div class="roundtable-felt">
-            <div id="roundtable-center-badge" class="rt-center-badge">WAITING</div>
-            <div id="roundtable-center-text" class="rt-center-text">等待玩家入座…</div>
-            <div id="roundtable-center-sub" class="rt-center-sub">0 人在线</div>
-          </div>
-          <div id="roundtable-seats" class="roundtable-seats"></div>
+          <div class="room-links"><a href="#roundtable-section">看圆桌 ↓</a>
+          <button id="btn-leave-room" class="btn-ghost" type="button">退出</button></div>
         </div>
       </section>
 
@@ -196,18 +178,19 @@
       <section id="panel-waiting" class="room-panel hidden">
         <div class="two-col">
           <div class="card">
-            <h3>👥 在线玩家（<span id="waiting-player-count">0</span> 人）</h3>
+            <h3>在线玩家（<span id="waiting-player-count">0</span> 人）</h3>
             <ul id="waiting-player-list" class="player-chips"></ul>
             <hr class="divider" />
-            <h4 style="margin-bottom:8px;">🧸 切换我的 Q 版形象</h4>
+            <details><summary>更换形象与配色</summary>
             <div id="room-avatar-picker" class="avatar-picker-grid compact"></div>
             <div class="color-picker-row compact">
-              <span class="hint" style="font-weight:800;">🎨 换色：</span>
+              <span class="hint" style="font-weight:800;">换色：</span>
               <div id="room-color-swatches" class="color-swatches"></div>
             </div>
+            </details>
           </div>
           <div class="card" id="host-setup-card">
-            <h3>⚙️ 房主控制台</h3>
+            <h3>本局设置</h3>
             <div id="host-controls-body">
               <div class="field-row">
                 <label class="field">
@@ -216,7 +199,7 @@
                   </span>
                   <select id="lobby-mode">
                     <option value="coop">蛛丝 · 合作排序</option>
-                    <option value="pair">红线 · 找搭档凑 100</option>
+                    <option value="pair">红线 · 配对</option>
                   </select>
                 </label>
                 <label class="field">
@@ -224,7 +207,7 @@
                     <span class="help-tip" tabindex="0" data-tip="团建积分不淘汰；经典 3 血排错扣血，归零结束。">?</span>
                   </span>
                   <select id="lobby-scoring">
-                    <option value="party">团建积分（不淘汰）</option>
+                    <option value="party">团建积分</option>
                     <option value="classic">经典 3 血闯关</option>
                   </select>
                 </label>
@@ -262,11 +245,11 @@
                   <span class="help-tip" tabindex="0" data-tip="切换不同主题题库，开局后将按所选题库随机抽题（填了自定义题目则优先用自定义）。">?</span>
                 </span>
                 <select id="lobby-theme-pack">
-                  <option value="anime">🎴 二次元 / 动漫</option>
-                  <option value="game">🎮 游戏玩家</option>
-                  <option value="party">🏠 日常生活</option>
-                  <option value="campus">🏫 校园生活</option>
-                  <option value="literature">📚 文学名著 & 经典</option>
+                  <option value="anime">二次元 / 动漫</option>
+                  <option value="game">游戏玩家</option>
+                  <option value="party">日常生活</option>
+                  <option value="campus">校园生活</option>
+                  <option value="literature">文学名著 & 经典</option>
                 </select>
               </label>
               <label class="field">
@@ -284,7 +267,7 @@
       <section id="theme-banner" class="theme-banner card hidden">
         <div class="theme-top">
           <span id="theme-category" class="tag tag-soft">主题</span>
-          <span id="phase-timer" class="timer-pill hidden">⏱ 90s</span>
+          <span id="phase-timer" class="timer-pill hidden">90s</span>
         </div>
         <h2 id="theme-text">-</h2>
         <div class="theme-scale">
@@ -303,18 +286,18 @@
               <span class="help-tip" tabindex="0" data-tip="系统从 1～100 不重复抽取，揭晓前只有你能看到自己数字，别人看不到。">?</span>
             </div>
             <div id="my-secret-number" class="secret-num">--</div>
-            <button id="btn-toggle-secret" class="btn-chip" type="button">隐藏数字防偷窥</button>
+            <button id="btn-toggle-secret" class="btn-chip" type="button">隐藏数字</button>
             <div class="submit-progress">
               提交进度：<strong id="submit-progress-text">0 / 0</strong>
             </div>
             <ul id="submit-status-list" class="status-dots"></ul>
-            <button id="btn-host-skip-submit" class="btn-ghost btn-block hidden" type="button">房主：结束提交并进入下一步</button>
+            <button id="btn-host-skip-submit" class="btn-ghost btn-block hidden" type="button">提前结束提交</button>
           </div>
 
           <!-- 线索提交与二次元角色搜索 -->
           <div class="card">
-            <h3>✨ 提交你的二次元线索</h3>
-            <p class="hint">可从内置 500+ 二次元角色库中点选角色卡，也可以直接输入名场面/台词/梗（<strong>严禁直接写数字</strong>）。</p>
+            <h3>选一个角色</h3>
+            <p class="hint">每轮只能选一个内置角色，不能附加文字。<strong>不能直接报数。</strong></p>
 
             <div id="selected-char-preview" class="selected-char hidden">
               <img id="selected-char-img" src="" alt="" />
@@ -325,33 +308,22 @@
               <button id="btn-clear-char" class="btn-chip" type="button">移除</button>
             </div>
 
-            <label class="field">
-              <span>补充说明 / 自由文字线索</span>
-              <input id="clue-text-input" type="text" maxlength="60" placeholder="例如：开场就领便当的炮灰 / 燃到掀桌子的名场面" />
-            </label>
-
             <div class="submit-actions">
-              <button id="btn-submit-clue" class="btn-primary" type="button">确认提交线索</button>
-              <span id="submit-msg" class="msg-inline"></span>
+              <button id="btn-submit-clue" class="btn-primary" type="button">提交角色</button>
+              <span id="submit-msg" role="status" class="msg-inline"></span>
             </div>
 
             <hr class="divider" />
 
             <div class="anime-picker-head">
-              <h4>🎴 内置二次元角色库</h4>
+              <h4>内置二次元角色库</h4>
               <div class="anime-search-bar">
-                <input id="anime-search-input" type="text" placeholder="搜角色名 / 作品名（如 Frieren / Naruto / 五条悟）" />
+                <input id="anime-search-input" type="text" placeholder="搜索角色或作品" />
                 <button id="btn-anime-search" class="btn-chip" type="button">搜索</button>
-                <button id="btn-anime-random" class="btn-chip" type="button">🎲 换一批</button>
+                <button id="btn-anime-random" class="btn-chip" type="button">换一批</button>
               </div>
             </div>
             <div id="anime-grid" class="anime-grid"></div>
-            <div class="add-char-bar">
-              <span class="hint">没找到想要的角色？直接加进数据库：</span>
-              <input id="add-char-name" type="text" maxlength="40" placeholder="角色中文名（必填）" />
-              <input id="add-char-anime" type="text" maxlength="60" placeholder="出处作品（可选）" />
-              <button id="btn-add-char" class="btn-chip btn-add-char" type="button">➕ 添加并选中</button>
-            </div>
           </div>
         </div>
       </section>
@@ -361,17 +333,18 @@
         <div class="card">
           <div class="panel-head">
             <div>
-              <h3 class="label-with-tip">🧵 命运之线：从左（小）到右（大）排列
+              <h3 class="label-with-tip">从小到大排列
                 <span class="help-tip" tabindex="0" data-tip="房间内所有玩家都可以拖拽卡片（电脑）或点击 ← / → 按钮（手机）调整顺序，改动会实时同步给全员！倒计时结束自动锁定揭晓。">?</span>
               </h3>
               <p class="hint">可拖拽卡片或点击「← / →」调整位置，所有人的调整会实时同步。你的秘密数字：<strong id="ordering-my-num" class="accent-text">--</strong></p>
             </div>
-            <button id="btn-lock-reveal" class="btn-primary hidden" type="button">锁定顺序并翻牌揭晓！</button>
+            <button id="btn-lock-reveal" class="btn-primary hidden" type="button">锁定顺序并翻牌</button>
           </div>
+          <div id="order-status" class="hint" role="status"></div>
           <div id="ordering-track" class="ordering-track"></div>
           <div id="guess-panel" class="guess-panel hidden">
             <div class="guess-head">
-              <strong class="label-with-tip">🎲 翻牌前竞猜（秘密押注 · 猜中个人 +2 分）
+              <strong class="label-with-tip">翻牌前竞猜（秘密押注 · 猜中个人 +2 分）
                 <span class="help-tip" tabindex="0" data-tip="只有你自己能看到当前押注；翻牌揭晓后统一公开并加分。选“全员完美升序”则全绿才中。">?</span>
               </strong>
               <span id="guess-progress" class="hint">已竞猜：0 / 0</span>
@@ -386,14 +359,15 @@
         <div class="card">
           <div class="panel-head">
             <div>
-              <h3 class="label-with-tip">💗 牵红线：寻找数字相加 ≤ 100 且最接近 100 的搭档
+              <h3 class="label-with-tip">两人一组，凑近 100
                 <span class="help-tip" tabindex="0" data-tip="点击未锁定玩家发出邀请，对方接受即锁定；双方互邀会自动锁定。正好 100 每人 +5 分，超过 100 爆牌 0 分。倒计时结束自动亮牌。">?</span>
               </h3>
-              <p class="hint">你的秘密数字：<strong id="pairing-my-num" class="accent-text">--</strong>。点击任意未锁定玩家发起牵线，对方接受即锁定！</p>
+              <p class="hint">你的秘密数字：<strong id="pairing-my-num" class="accent-text">--</strong>。至少有一组搭档合计不超过 100。<span id="odd-note"></span></p>
             </div>
-            <button id="btn-pair-reveal" class="btn-primary hidden" type="button">结束配对并同时亮牌！</button>
+            <button id="btn-pair-reveal" class="btn-primary hidden" type="button">结束配对并亮牌</button>
           </div>
           <div id="incoming-invites" class="invite-banner hidden"></div>
+          <div id="side-guess" class="hidden" role="status"></div>
           <div id="locked-pairs-bar" class="locked-pairs-bar"></div>
           <div id="pairing-grid" class="pairing-grid"></div>
         </div>
@@ -404,7 +378,7 @@
         <div class="card">
           <div class="panel-head">
             <div>
-              <h3 id="reveal-title">🎉 翻牌揭晓</h3>
+              <h3 id="reveal-title">翻牌揭晓</h3>
               <p id="reveal-subtitle" class="hint"></p>
             </div>
             <div class="panel-head-actions">
@@ -421,11 +395,11 @@
         </div>
 
         <div class="card" style="margin-top:16px;">
-          <h3>🏆 当前积分榜</h3>
+          <h3>当前积分榜</h3>
           <ol id="reveal-leaderboard" class="leaderboard"></ol>
         </div>
         <div id="reveal-deviation-card" class="card hidden" style="margin-top:16px;">
-          <h3>📏 个人精准度榜（累计偏差越小越靠前）</h3>
+          <h3>个人精准度榜（累计偏差越小越靠前）</h3>
           <ol id="reveal-deviation-board" class="leaderboard"></ol>
         </div>
       </section>
@@ -434,12 +408,12 @@
       <section id="panel-finished" class="room-panel hidden">
         <div class="card finished-card">
           <div class="finished-badge">FINALE</div>
-          <h2>本局圆满落幕！</h2>
+          <h2>终局成绩</h2>
           <p id="finished-summary" class="hint"></p>
           <div id="finished-podium-wrap" class="podium-wrap"></div>
           <ol id="finished-leaderboard" class="leaderboard"></ol>
           <div id="finished-deviation-wrap" class="hidden" style="margin-top:16px;text-align:left;">
-            <h3 style="margin-bottom:6px;">📏 个人精准度总榜（偏差越小越靠前）</h3>
+            <h3 style="margin-bottom:6px;">个人精准度总榜（偏差越小越靠前）</h3>
             <ol id="finished-deviation-board" class="leaderboard"></ol>
           </div>
           <div class="finished-actions">
@@ -449,31 +423,51 @@
         </div>
       </section>
 
+      <!-- 圆桌围坐舞台（所有房间阶段都显示） -->
+      <section id="roundtable-section" class="card roundtable-card">
+        <div class="stage-toolbar">
+          <div class="stage-toolbar-left">
+            <span id="stage-mode-badge" class="rt-stage-badge">3D STAGE</span>
+            <span id="stage-hint-text" class="stage-hint">拖拽旋转视角 · 滚轮缩放</span>
+          </div>
+          <button id="btn-toggle-3d" class="btn-chip btn-toggle-3d" type="button" title="切换 3D / 2D 舞台">切换 2D</button>
+        </div>
+        <div id="roundtable-3d-host" class="scene3d-host"></div>
+        <div id="roundtable-2d-stage" class="roundtable-stage hidden">
+          <div class="roundtable-felt">
+            <div id="roundtable-center-badge" class="rt-center-badge">WAITING</div>
+            <div id="roundtable-center-text" class="rt-center-text">等待玩家入座…</div>
+            <div id="roundtable-center-sub" class="rt-center-sub">0 人在线</div>
+          </div>
+          <div id="roundtable-seats" class="roundtable-seats"></div>
+        </div>
+      </section>
+
       <!-- 房间内 toast -->
       <div id="room-msg" class="msg-toast hidden"></div>
     </main>
   </div>
 
   <!-- 玩法说明弹窗 -->
-  <div id="rules-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="rules-modal" class="modal hidden" aria-label="玩法说明" role="dialog" aria-modal="true">
     <div class="modal-card card">
       <div class="panel-head">
-        <h3>📖 玩法说明</h3>
+        <h3>玩法说明</h3>
         <button id="btn-close-rules" class="btn-chip" type="button">关闭</button>
       </div>
       <div class="rules-body">
-        <h4>🧵 蛛丝模式（合作排序）</h4>
+        <h4>蛛丝模式（合作排序）</h4>
         <ul>
           <li>每局每人秘密抽 1 张 <strong>1～100</strong> 数字牌。</li>
-          <li>根据二次元主题，从内置 <strong>500+ 角色库</strong>中点选角色或写一句名梗线索来暗示大小（<strong>不能直接报数字</strong>）。</li>
+          <li>根据二次元主题，从内置 <strong>500+ 角色库</strong>中选择一个角色来暗示大小（<strong>不能直接报数字</strong>）。</li>
           <li>全员提交后，<strong>房间内所有人</strong>都可以拖拽卡片（电脑）或点 <code>← / →</code>（手机）调整顺序，改动实时同步。</li>
           <li><strong>倒计时自动推进</strong>：提交线索与讨论排序到点都会自动进入下一环节并翻牌揭晓，房主也可在开局前自定义时长。</li>
           <li><strong>团建积分制</strong>：全员同队得分，不淘汰；每处升序正确 +1 分，全员完美升序额外 +3 分。<strong>经典 3 血制</strong>：出错扣血，完美升序回 1 血。</li>
           <li><strong>个人趣味奖</strong>：揭晓时自动评出「计量单位独立奖」（位置偏差最大）和「二次元老饕奖」（选角色卡最精准）。</li>
         </ul>
-        <h4>💗 红线模式（跨组找搭档）</h4>
+        <h4>红线模式（跨组找搭档）</h4>
         <ul>
-          <li>同样每人 1 张秘密数字 + 提交二次元线索。</li>
+          <li>同样每人 1 张秘密数字 + 选择一个角色。每轮至少有一组搭档合计不超过 100，奇数人数时至少一人落单。</li>
           <li>在线向你觉得“最搭”的玩家发起牵红线邀请，对方接受即锁定（互发邀请自动锁定）。</li>
           <li>亮牌后，两人数字相加 <strong>≤ 100 且最接近 100</strong> 得高分，<strong>正好 100</strong> 触发「天选搭档」+5 分！超过 100 爆牌 0 分。</li>
         </ul>
@@ -482,7 +476,6 @@
   </div>
 
   <script src="ito-avatars.js"></script>
-  <script type="module" src="ito-scene3d.js"></script>
-  <script src="ito.js"></script>
+  <script src="ito.js?v=role2"></script>
 </body>
 </html>

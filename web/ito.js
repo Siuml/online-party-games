@@ -20,7 +20,7 @@
     timerTick: null,
     secretMasked: false,
     selectedChar: null, // { id, name, name_cn, name_jp, image, anime }
-    animeLoaded: false,
+    cardKey: null, submitting: false, submitError: "",
     lastRevealKey: "",
     revealProgress: 0,
     revealTimer: null,
@@ -47,6 +47,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "avatar-option" + (selectedId === av.id ? " selected" : "");
+      btn.setAttribute("aria-pressed", String(selectedId === av.id));
       const badge = av.tag ? `<span class="meme-badge">${esc(av.tag)}</span>` : "";
       const colorToUse = selectedId === av.id ? selectedColor : "";
       btn.innerHTML = `${badge}${renderAvatarSvg(av.id, selectedId === av.id ? "excited" : "idle", colorToUse)}<span>${esc(av.name)}</span>`;
@@ -65,6 +66,8 @@
       const isSelected = (selectedColor || "") === sw.hex;
       btn.className = "color-swatch" + (sw.hex === "" ? " is-default" : "") + (isSelected ? " selected" : "");
       btn.title = sw.label;
+      btn.setAttribute("aria-label", sw.label);
+      btn.setAttribute("aria-pressed", String(isSelected));
       if (sw.hex) btn.style.backgroundColor = sw.hex;
       btn.addEventListener("click", () => onPickColor(sw.hex));
       el.appendChild(btn);
@@ -91,7 +94,9 @@
     return null;
   }
 
+  let pendingRead;
   function clearSession() {
+    pendingRead?.abort();
     state.code = "";
     state.name = "";
     state.data = null;
@@ -153,19 +158,32 @@
     state.timerTick = null;
   }
 
-  async function fetchState() {
-    if (!state.code || !state.name) return;
+  async function fetchState(force = false) {
+    if (!state.code || !state.name || (pendingRead && !force)) return;
+    pendingRead?.abort();
+    const request = pendingRead = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 9000);
+    const previous = state.data;
+    const { code, name } = state;
     try {
-      const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/state?name=${encodeURIComponent(state.name)}`);
+      const data = await api(`/api/ito/rooms/${encodeURIComponent(code)}/state?name=${encodeURIComponent(name)}`,
+        { signal: request.signal, cache: "no-store" });
+      if (request.signal.aborted || state.data !== previous || code !== state.code || name !== state.name) return;
       state.data = data;
       renderRoom();
     } catch (e) {
+      if (pendingRead !== request || code !== state.code || name !== state.name) return;
       if (String(e.message).includes("房间不存在")) {
         clearSession();
         switchView("lobby");
       }
+    } finally {
+      clearTimeout(timeout);
+      if (pendingRead === request) pendingRead = null;
     }
   }
+  window.addEventListener("online", () => fetchState(true));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchState(true); });
 
   function updateTimerUI() {
     const room = state.data?.room;
@@ -176,7 +194,7 @@
     }
     const endMs = Date.parse(room.phase_started_at) + room.phase_duration * 1000;
     const rem = Math.max(0, Math.ceil((endMs - Date.now()) / 1000));
-    el.textContent = `⏱ ${rem}s`;
+    el.textContent = `${rem} s`;
     el.classList.remove("hidden");
     if (rem === 0 && !updateTimerUI._syncing) {
       updateTimerUI._syncing = true;
@@ -184,7 +202,23 @@
     }
   }
 
+  $("view-room").addEventListener("error", e => {
+    const image = e.target;
+    if (!(image instanceof HTMLImageElement)) return;
+    if (image.closest(".anime-card")) {
+      const tile = document.createElement("div");
+      tile.className = "anime-card-placeholder";
+      tile.textContent = Array.from(image.alt)[0] || "？";
+      tile.setAttribute("aria-hidden", "true");
+      image.replaceWith(tile);
+    } else if (image.matches(".clue-avatar, #selected-char-img")) {
+      image.style.display = "none";
+    }
+  }, true);
+
+  let searchVersion = 0;
   async function loadAnimeLibrary(keyword = "") {
+    const version = ++searchVersion;
     const grid = $("anime-grid");
     grid.innerHTML = `<div class="hint" style="grid-column:1/-1;text-align:center;padding:12px;">加载角色库中…</div>`;
     try {
@@ -192,12 +226,10 @@
         ? `/api/anime/library?count=24&keyword=${encodeURIComponent(keyword.trim())}`
         : `/api/anime/library?count=18`;
       const res = await api(q);
-      const items = res.items || [];
-      if (items.length === 0) {
-        if (keyword.trim() && $("add-char-name") && !$("add-char-name").value.trim()) {
-          $("add-char-name").value = keyword.trim();
-        }
-        grid.innerHTML = `<div class="hint" style="grid-column:1/-1;text-align:center;padding:12px;">没找到「${esc(keyword.trim())}」，可以在下方直接点 <strong>➕ 添加并选中</strong> 写入数据库！</div>`;
+      if (version !== searchVersion) return;
+      const items = (res.items || []).filter(ch => Number.isInteger(ch.id) && ch.id > 0 && ch.id < 9000000);
+      if (!items.length) {
+        grid.textContent = "没找到内置角色，请换个关键词或换一批。";
         return;
       }
       grid.innerHTML = "";
@@ -216,16 +248,19 @@
             <div class="anime-card-src" title="${esc(ch.anime || "")}">${esc(ch.anime || "")}</div>
           </div>
         `;
-        btn.addEventListener("click", () => selectAnimeChar(ch));
+        btn.addEventListener("click", () => { selectAnimeChar(ch); btn.classList.add("selected"); });
         grid.appendChild(btn);
       }
     } catch {
-      grid.innerHTML = `<div class="hint" style="grid-column:1/-1;text-align:center;padding:12px;">角色库暂时不可用，可直接输入文字线索。</div>`;
+      if (version === searchVersion) grid.textContent = "加载失败，请重试或换一批。";
     }
   }
 
   function selectAnimeChar(ch) {
+    if (state.submitting) return;
     state.selectedChar = ch;
+    state.submitError = "";
+    updateSubmitButton();
     const imgEl = $("selected-char-img");
     if (ch.image) {
       imgEl.src = ch.image;
@@ -235,13 +270,15 @@
       imgEl.style.display = "none";
     }
     $("selected-char-name").textContent = formatCharLabel(ch);
-    $("selected-char-anime").textContent = ch.anime || "自定义入库角色";
+    $("selected-char-anime").textContent = ch.anime || "";
     $("selected-char-preview").classList.remove("hidden");
     $("anime-grid").querySelectorAll(".anime-card").forEach(el => el.classList.remove("selected"));
   }
 
   function clearSelectedChar() {
     state.selectedChar = null;
+    state.submitError = "";
+    updateSubmitButton();
     $("selected-char-preview").classList.add("hidden");
     $("anime-grid").querySelectorAll(".anime-card").forEach(el => el.classList.remove("selected"));
   }
@@ -269,12 +306,15 @@
     const data = state.data;
     if (!data) return;
     const { room, players } = data;
+    const phaseChanged = $("view-room").dataset.phase !== room.phase || $("view-room").classList.contains("hidden");
+    $("view-room").dataset.phase = room.phase;
     switchView("room");
+    if (phaseChanged) window.scrollTo(0, 0);
 
     // Top bar
     $("room-name-display").textContent = room.name || "房间";
     $("room-code-display").textContent = room.code;
-    $("room-mode-tag").textContent = room.mode === "pair" ? "💗 红线配对" : "🧵 蛛丝合作";
+    $("room-mode-tag").textContent = room.mode === "pair" ? "红线配对" : "蛛丝排序";
     $("room-phase-tag").textContent = phaseLabel(room.phase);
     $("room-round-display").textContent = `第 ${room.round_num} / ${room.max_rounds} 局`;
     $("me-name-display").textContent = state.name + (isHost() ? " 👑" : "");
@@ -304,6 +344,7 @@
     }
 
     if (room.phase === "waiting") renderWaiting(room, players);
+    if (room.phase !== "ordering") state.dragCardId = null;
     if (room.phase === "submitting") renderSubmitting(room, data.cards);
     if (room.phase === "ordering") renderOrdering(room, data.cards);
     if (room.phase === "pairing") renderPairing(room, data.cards, data.pairs);
@@ -360,7 +401,18 @@
     return { mood: "idle", bubble: "在线" };
   }
 
+  let sceneLoad;
   function renderRoundtable(room, players, cards, pairs) {
+    if (state.use3D && !sceneLoad && !window.ItoScene3D) {
+      sceneLoad = import("./ito-scene3d.js").then(() => {
+        const latest = state.data;
+        if (state.use3D && latest) renderRoundtable(latest.room, latest.players, latest.cards || [], latest.pairs || []);
+      }).catch(() => {
+        sceneLoad = null;
+        state.use3D = false;
+        $("btn-toggle-3d").textContent = "切换 3D";
+      });
+    }
     const host3d = $("roundtable-3d-host");
     const stage2d = $("roundtable-2d-stage");
     const modeBadge = $("stage-mode-badge");
@@ -381,6 +433,7 @@
       }
     }
 
+    if (can3D && host3d) host3d.classList.remove("hidden");
     if (can3D && host3d && api3d.mount(host3d)) {
       host3d.classList.remove("hidden");
       if (stage2d) stage2d.classList.add("hidden");
@@ -388,19 +441,21 @@
       if (hintText) hintText.textContent = `拖拽旋转视角 · 滚轮缩放 · ${room.phase === "submitting" ? `已提交 ${room.submitted_count}/${room.total_players}` : `${players.length} 人在线`}`;
 
       if (isPodiumPhase) {
-        const sorted = [...players].sort((a, b) => b.score - a.score || (a.total_deviation || 0) - (b.total_deviation || 0));
+        const sorted = rankPlayers(players);
         const summary = room.last_summary;
         const celebrate = !!(summary?.is_perfect || (summary?.perfect_pairs || []).length > 0);
-        const podiumPlayers = sorted.slice(0, 3).map((p, idx) => ({
+        const tied = sorted.some(p => p.rank <= 3 && p.tied);
+        if (tied && modeBadge) modeBadge.textContent = "并列排名";
+        const podiumPlayers = (tied ? sorted : sorted.slice(0, 3)).map((p) => ({
           name: p.name,
           avatar_id: p.avatar_id || "cat",
           avatar_color: p.avatar_color || "",
           is_host: !!p.is_host,
           is_me: p.name === state.name,
-          mood: idx === 0 ? "excited" : (idx === 1 ? "ready" : "idle"),
-          bubble: `#${idx + 1} · ${p.score}分`
+          mood: p.rank === 1 ? "excited" : (p.rank === 2 ? "ready" : "idle"),
+          bubble: `${p.label} · ${p.score}分`
         }));
-        api3d.update({ mode: "podium", players: podiumPlayers, celebrate });
+        api3d.update({ mode: tied ? "table" : "podium", players: podiumPlayers, celebrate });
       } else {
         const tablePlayers = players.map((p) => {
           const { mood, bubble } = computePlayerMoodAndBubble(p, room, cards, pairs);
@@ -464,27 +519,39 @@
     });
   }
 
+  function rankPlayers(players, deviation = false) {
+    const value = p => deviation ? -(p.total_deviation || 0) : p.score;
+    const sorted = [...players].sort((a, b) => value(b) - value(a));
+    let rank = 0;
+    return sorted.map((p, i) => {
+      const same = i > 0 && value(sorted[i - 1]) === value(p);
+      if (!same) rank = i + 1;
+      const tied = same || (i + 1 < sorted.length && value(sorted[i + 1]) === value(p));
+      return { ...p, rank, tied, label: (tied ? "并列第" : "第") + rank + "名" };
+    });
+  }
+
   function renderPodium(containerEl, players, room) {
     if (!containerEl) return;
     if (players.length === 0) { containerEl.innerHTML = ""; return; }
-    const sorted = [...players].sort((a, b) => b.score - a.score || (a.total_deviation || 0) - (b.total_deviation || 0));
-    const slots = [];
-    if (sorted[1]) slots.push({ rank: 2, p: sorted[1], mood: "ready", crown: "" });
-    if (sorted[0]) slots.push({ rank: 1, p: sorted[0], mood: "excited", crown: "👑" });
-    if (sorted[2]) slots.push({ rank: 3, p: sorted[2], mood: "idle", crown: "" });
+    const sorted = rankPlayers(players);
+    const slots = sorted.filter(p => p.rank <= 3).map(p => ({
+      p, rank: p.rank, mood: p.rank === 1 ? "excited" : "ready", crown: p.rank === 1 ? "👑" : ""
+    }));
+    if (slots.length > 1 && !slots.some(s => s.p.tied)) [slots[0], slots[1]] = [slots[1], slots[0]];
 
     containerEl.innerHTML = `
-      <div class="podium-title">🏆 PODIUM · 颁奖台</div>
+      <div class="podium-title">颁奖台</div>
       <div class="podium-stage">
         ${slots.map(s => `
-          <div class="podium-slot rank-${s.rank}">
+          <div class="podium-slot rank-${s.rank}${s.p.tied ? " tied" : ""}">
             <div class="podium-avatar">
               ${s.crown ? `<span class="podium-crown">${s.crown}</span>` : ""}
               ${renderAvatarSvg(s.p.avatar_id || "cat", s.mood, s.p.avatar_color || "")}
             </div>
             <div class="podium-player-name">${esc(s.p.name)}</div>
             <div class="podium-player-score">${s.p.score} 分${room.use_deviation_rank ? ` · 偏${s.p.total_deviation || 0}` : ""}</div>
-            <div class="podium-block">${s.rank}</div>
+            <div class="podium-block">${s.p.tied ? s.p.label : s.rank}</div>
           </div>
         `).join("")}
       </div>
@@ -528,7 +595,9 @@
     const host = isHost();
     $("host-controls-body").classList.toggle("hidden", !host);
     $("non-host-wait-tip").classList.toggle("hidden", host);
-    if (host) {
+    if (host && $("host-setup-card").dataset.loadedRoom !== room.code) {
+      // Polling should not reset the host’s draft while editing the form.
+      $("host-setup-card").dataset.loadedRoom = room.code;
       if (document.activeElement !== $("lobby-mode")) $("lobby-mode").value = room.mode;
       if (document.activeElement !== $("lobby-scoring")) $("lobby-scoring").value = room.scoring;
       if (document.activeElement !== $("lobby-theme-pack")) $("lobby-theme-pack").value = room.theme_pack || "anime";
@@ -550,7 +619,7 @@
     } else {
       numEl.textContent = myCard ? String(myCard.card_number) : "--";
       numEl.classList.remove("masked");
-      $("btn-toggle-secret").textContent = "隐藏数字防偷窥";
+      $("btn-toggle-secret").textContent = "隐藏数字";
     }
 
     $("submit-progress-text").textContent = `${room.submitted_count} / ${room.total_players}`;
@@ -559,12 +628,33 @@
     ).join("");
 
     $("btn-host-skip-submit").classList.toggle("hidden", !isHost());
-    $("btn-submit-clue").textContent = myCard?.submitted ? "修改已提交的线索" : "确认提交线索";
-
-    if (!state.animeLoaded) {
-      state.animeLoaded = true;
-      loadAnimeLibrary("");
+    const key = JSON.stringify([state.code, room.round_num, myCard?.id]);
+    if (key !== state.cardKey) {
+      state.cardKey = key;
+      state.submitting = false;
+      clearSelectedChar();
+      $("anime-search-input").value = "";
+      loadAnimeLibrary();
     }
+    if (myCard?.submitted && !state.selectedChar) {
+      selectAnimeChar({ id: myCard.anime_char_id, name: myCard.anime_char_name,
+        image: myCard.anime_char_image, anime: myCard.anime_title });
+    }
+    updateSubmitButton();
+  }
+
+  function updateSubmitButton() {
+    const card = state.data?.cards?.find(c => c.player_name === state.name);
+    const saved = card?.submitted && card.anime_char_id === state.selectedChar?.id;
+    const button = $("btn-submit-clue");
+    button.disabled = !card || !state.selectedChar || saved || state.submitting;
+    button.textContent = state.submitting ? "提交中…" : saved ? "已提交" : card?.submitted ? "更换角色" : "提交角色";
+    $("btn-clear-char").disabled = state.submitting || !!saved;
+    $("anime-grid").inert = !!state.submitting;
+    const msg = $("submit-msg");
+    msg.classList.toggle("ok", !!saved);
+    msg.textContent = state.submitting ? "正在确认…" : saved ? "已提交，等待其他玩家" :
+      state.submitError || (card?.submitted ? "当前已提交：" + card.anime_char_name : "本轮尚未提交");
   }
 
   function orderedCards(room, cards) {
@@ -586,6 +676,11 @@
     $("btn-lock-reveal").classList.toggle("hidden", !isHost());
 
     const track = $("ordering-track");
+    if (state.dragCardId || state.orderPending) return;
+    if (track.dataset.round !== String(myCard?.id)) {
+      track.dataset.round = String(myCard?.id);
+      $("order-status").textContent = "";
+    }
     const list = orderedCards(room, cards);
     track.innerHTML = "";
 
@@ -617,7 +712,7 @@
           const swapIdx = idx + dir;
           if (swapIdx < 0 || swapIdx >= next.length) return;
           [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
-          pushOrder(next);
+          pushOrder(next, room.order_ids);
         });
       });
 
@@ -646,7 +741,7 @@
         if (fromIdx < 0 || toIdx < 0) return;
         ids.splice(fromIdx, 1);
         ids.splice(toIdx, 0, state.dragCardId);
-        pushOrder(ids);
+        pushOrder(ids, room.order_ids);
       });
 
       track.appendChild(cardEl);
@@ -698,21 +793,41 @@
     }
   }
 
-  async function pushOrder(orderIds) {
+  async function pushOrder(orderIds, expectedOrder) {
+    if (state.orderPending) return;
+    const track = $("ordering-track");
+    const status = $("order-status");
+    const cardId = getMyCard()?.id;
+    const current = () => state.data?.room.phase === "ordering" && getMyCard()?.id === cardId;
+    state.orderPending = true;
+    state.dragCardId = null;
+    status.textContent = "正在同步换位…";
+    track.setAttribute("aria-busy", "true");
+    $("btn-lock-reveal").disabled = true;
     try {
       const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/order`, {
-        method: "POST",
-        body: JSON.stringify({ name: state.name, orderIds })
+        method: "POST", signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ name: state.name, orderIds, expectedOrder })
       });
+      if (!current()) return;
       state.data = data;
-      renderRoom();
+      status.textContent = "换位已同步";
     } catch (e) {
-      toast(e.message);
+      if (current()) {
+        status.textContent = "换位未确认：" + e.message;
+        await fetchState(true);
+      }
+    } finally {
+      state.orderPending = false;
+      track.removeAttribute("aria-busy");
+      $("btn-lock-reveal").disabled = false;
+      if (state.data?.room.phase === "ordering") renderRoom();
     }
   }
 
   function renderPairing(room, cards, pairs) {
     const myCard = getMyCard();
+    $("odd-note").textContent = cards.length % 2 ? " 奇数局至少一人落单，落单者本轮不计分。" : "";
     $("pairing-my-num").textContent = myCard ? String(myCard.card_number) : "--";
     $("btn-pair-reveal").classList.toggle("hidden", !isHost());
 
@@ -724,6 +839,37 @@
     lockedBar.innerHTML = accepted.map(p =>
       `<span class="pair-pill">💗 ${esc(p.from_player)} × ${esc(p.to_player)}</span>`
     ).join("");
+
+    // A private prediction for the last unpaired player. It never affects points.
+    const side = $("side-guess");
+    const alone = myCard && accepted.length && lockedSet.size === cards.length - 1 && !lockedSet.has(state.name);
+    side.classList.toggle("hidden", !alone);
+    if (alone) {
+      const pair = accepted[0];
+      const key = `ito:prediction:${state.code}:${myCard.id}:${pair.id}`;
+      if (side.dataset.key !== key) {
+        side.dataset.key = key;
+        const question = document.createElement("p");
+        question.textContent = `旁观竞猜 · ${pair.from_player} 和 ${pair.to_player} 会爆牌吗？仅自己可见，不计分。`;
+        side.replaceChildren(question);
+        const confirm = value => {
+          side.textContent = `你猜 ${pair.from_player} 和 ${pair.to_player} ${value === "yes" ? "会" : "不会"}爆牌，亮牌后见分晓。`;
+        };
+        let saved;
+        try { saved = sessionStorage.getItem(key); } catch {}
+        if (saved) confirm(saved);
+        else for (const value of ["yes", "no"]) {
+          const button = document.createElement("button");
+          button.className = "btn-chip";
+          button.textContent = value === "yes" ? "会爆牌" : "不会爆牌";
+          button.onclick = () => {
+            try { sessionStorage.setItem(key, value); } catch {}
+            confirm(value);
+          };
+          side.append(button);
+        }
+      }
+    }
 
     // Incoming invites for me
     const incoming = pairs.filter(p => p.status === "pending" && p.to_player === state.name);
@@ -764,7 +910,7 @@
         ${c.anime_char_name ? `<div class="clue-char-name">${esc(c.anime_char_name)}</div>` : ""}
         <div class="clue-text">${esc(c.clue_text || (c.anime_char_name ? "" : "（未提交）"))}</div>
         ${!mine && !locked && !lockedSet.has(state.name)
-          ? `<button class="${isInvitedByMe ? "btn-ghost" : "btn-secondary"} btn-block" style="padding:6px 8px;font-size:0.82rem;" type="button">${isInvitedByMe ? "已发送邀请…" : "💗 发起牵红线"}</button>`
+          ? `<button class="${isInvitedByMe ? "btn-ghost" : "btn-secondary"} btn-block" style="padding:6px 8px;font-size:0.82rem;" type="button">${isInvitedByMe ? "已发送邀请…" : "邀请搭档"}</button>`
           : (locked ? `<span class="pair-pill" style="text-align:center;">已锁定</span>` : "")}
       `;
       const reqBtn = el.querySelector("button");
@@ -859,8 +1005,8 @@
       $("btn-replay-flip").classList.remove("hidden");
 
       $("reveal-title").textContent = summary.is_perfect
-        ? "🎊 全员完美升序！默契爆棚！"
-        : `🎉 翻牌揭晓 · 正序 ${summary.correct_steps} 处，逆序 ${summary.mistakes} 处`;
+        ? "完美升序"
+        : `翻牌揭晓 · 正序 ${summary.correct_steps} 处，逆序 ${summary.mistakes} 处`;
       $("reveal-subtitle").textContent = `本局全员各得 +${summary.score_delta} 分`
         + (room.scoring === "classic" ? ` · 当前生命 ${room.lives} / 3` : "");
 
@@ -901,7 +1047,7 @@
       const perfectCount = (summary.perfect_pairs || []).length;
       $("reveal-title").textContent = perfectCount > 0
         ? `💘 出现 ${perfectCount} 对正好 100 的天选搭档！`
-        : "💗 红线揭晓结果";
+        : "红线揭晓";
       $("reveal-subtitle").textContent = "相加 ≤ 100 且最接近 100 得分最高，超过 100 则爆牌 0 分。";
 
       const pairGrid = $("reveal-pair-grid");
@@ -917,6 +1063,14 @@
         </div>
       `).join("");
 
+      for (const pair of summary.pairs || []) {
+        const key = `ito:prediction:${state.code}:${getMyCard()?.id}:${pair.pair_id}`;
+        let prediction;
+        try { prediction = sessionStorage.getItem(key); } catch {}
+        if (!prediction) continue;
+        const correct = (prediction === "yes") === Boolean(pair.is_bust);
+        awardsEl.innerHTML += `<div class="award-badge">旁观竞猜：${correct ? "猜对了" : "猜错了"}！${esc(pair.player_a)} 和 ${esc(pair.player_b)} 合计 ${pair.sum}，${pair.is_bust ? "爆牌" : "未爆牌"}。</div>`;
+      }
       if ((summary.unpaired || []).length > 0) {
         awardsEl.innerHTML += `
           <div class="award-badge">
@@ -946,14 +1100,14 @@
   }
 
   function renderLeaderboard(el, players, showGuessBreakdown = false) {
-    const sorted = [...players].sort((a, b) => b.score - a.score || (a.total_deviation || 0) - (b.total_deviation || 0));
-    el.innerHTML = sorted.map((p, idx) => {
+    const sorted = rankPlayers(players);
+    el.innerHTML = sorted.map(p => {
       const bonusNote = showGuessBreakdown && (p.guess_bonus_score || 0) > 0
         ? ` <span class="hint" style="font-size:0.78rem;">(含竞猜 +${p.guess_bonus_score})</span>`
         : "";
       return `
-        <li class="${idx === 0 ? "top1" : ""}">
-          <span>${idx === 0 ? "🏆 " : `${idx + 1}. `}${esc(p.name)}${p.is_host ? " 👑" : ""}</span>
+        <li class="${p.rank === 1 ? "top1" : ""}">
+          <span>${p.label} ${esc(p.name)}${p.is_host ? " 👑" : ""}</span>
           <span>${p.score} 分${bonusNote}</span>
         </li>
       `;
@@ -961,20 +1115,52 @@
   }
 
   function renderDeviationBoard(el, players) {
-    const sorted = [...players].sort((a, b) => (a.total_deviation || 0) - (b.total_deviation || 0) || b.score - a.score);
-    el.innerHTML = sorted.map((p, idx) => `
-      <li class="${idx === 0 ? "top1" : ""}">
-        <span>${idx === 0 ? "🎯 " : `${idx + 1}. `}${esc(p.name)}${p.is_host ? " 👑" : ""}</span>
+    const sorted = rankPlayers(players, true);
+    el.innerHTML = sorted.map(p => `
+      <li class="${p.rank === 1 ? "top1" : ""}">
+        <span>${p.label} ${esc(p.name)}${p.is_host ? " 👑" : ""}</span>
         <span>累计偏差 ${p.total_deviation || 0}</span>
       </li>
     `).join("");
   }
 
   // Event bindings
-  $("btn-rules-modal").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
-  $("btn-close-rules").addEventListener("click", () => $("rules-modal").classList.add("hidden"));
+  // Keep the same player name when switching between joining and hosting.
+  function selectEntry(mode) {
+    const other = mode === "join" ? "create" : "join";
+    if (!$("entry-" + mode).hidden) return;
+    $(mode + "-name").value = $(other + "-name").value;
+    for (const item of ["join", "create"]) {
+      $("entry-" + item).hidden = item !== mode;
+      $("pick-" + item).setAttribute("aria-pressed", String(item === mode));
+    }
+  }
+  for (const item of ["join", "create"]) {
+    $("pick-" + item).onclick = () => selectEntry(item);
+    $("entry-" + item).addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing && e.target.type === "text") {
+        $("btn-" + item + "-room").click();
+      }
+    });
+  }
+  $("open-portrait").onclick = () => $("portrait").showModal();
+  $("portrait-done").onclick = () => $("portrait").close();
+  $("btn-rules-modal").addEventListener("click", () => {
+    $("rules-modal").classList.remove("hidden");
+    document.querySelector(".ito-app").inert = true;
+    $("btn-close-rules").focus();
+  });
+  function dismissRules() {
+    $("rules-modal").classList.add("hidden");
+    document.querySelector(".ito-app").inert = false;
+    $("btn-rules-modal").focus();
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !$("rules-modal").classList.contains("hidden")) dismissRules();
+  });
+  $("btn-close-rules").addEventListener("click", dismissRules);
   $("rules-modal").addEventListener("click", (e) => {
-    if (e.target === $("rules-modal")) $("rules-modal").classList.add("hidden");
+    if (e.target === $("rules-modal")) dismissRules();
   });
 
   $("create-mode").addEventListener("change", () => {
@@ -1047,7 +1233,11 @@
   $("btn-leave-room").addEventListener("click", () => {
     window.ItoScene3D?.dispose();
     clearSession();
-    state.animeLoaded = false;
+    refreshLobbyAvatarPicker();
+    window.scrollTo(0, 0);
+    delete $("host-setup-card").dataset.loadedRoom;
+    state.cardKey = null;
+    state.submitting = false;
     state.lastRevealKey = "";
     clearSelectedChar();
     switchView("lobby");
@@ -1080,7 +1270,6 @@
         })
       });
       $("custom-theme-input").value = "";
-      $("clue-text-input").value = "";
       clearSelectedChar();
       state.lastRevealKey = "";
       state.data = data;
@@ -1105,67 +1294,48 @@
     loadAnimeLibrary("");
   });
 
-  $("btn-add-char").addEventListener("click", async () => {
-    const nameCn = $("add-char-name").value.trim() || $("anime-search-input").value.trim();
-    const anime = $("add-char-anime").value.trim();
-    if (!nameCn) {
-      toast("请先输入要添加的角色名称");
-      return;
-    }
-    try {
-      const res = await api("/api/anime/characters", {
-        method: "POST",
-        body: JSON.stringify({ nameCn, anime })
-      });
-      if (res.character) {
-        selectAnimeChar(res.character);
-        $("add-char-name").value = "";
-        $("add-char-anime").value = "";
-        toast(res.created ? `已将「${res.character.name_cn || res.character.name}」加入数据库并选中！` : `库中已有该角色，已直接为你选中！`);
-        loadAnimeLibrary(res.character.name_cn || res.character.name);
-      }
-    } catch (e) {
-      toast(e.message);
-    }
-  });
-
   $("btn-submit-clue").addEventListener("click", async () => {
-    const msgEl = $("submit-msg");
-    msgEl.classList.remove("ok");
-    msgEl.textContent = "";
+    const card = getMyCard();
+    if (!card || state.submitting || !state.selectedChar) return;
+    const key = state.cardKey;
+    const current = () => key === state.cardKey && state.data?.room.phase === "submitting";
+    state.submitting = true;
+    state.submitError = "";
+    updateSubmitButton();
     try {
       const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/submit`, {
-        method: "POST",
-        body: JSON.stringify({
-          name: state.name,
-          clueText: $("clue-text-input").value.trim(),
-          animeCharId: state.selectedChar?.id || null
-        })
+        method: "POST", signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ name: state.name, cardId: card.id, animeCharId: state.selectedChar.id })
       });
-      state.data = data;
-      msgEl.classList.add("ok");
-      msgEl.textContent = "已提交！等待其他玩家…";
-      renderRoom();
+      if (current()) state.data = data;
     } catch (e) {
-      msgEl.textContent = e.message;
+      if (current()) {
+        state.submitError = "未确认提交：" + e.message;
+        fetchState(true);
+      }
+    } finally {
+      if (key === state.cardKey) {
+        state.submitting = false;
+        renderRoom();
+      }
     }
   });
 
   async function hostAdvance() {
+    if (hostAdvance.busy || !state.data) return;
+    hostAdvance.busy = true;
     try {
       const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/advance`, {
         method: "POST",
-        body: JSON.stringify({ name: state.name })
+        body: JSON.stringify({ name: state.name, expectedPhase: state.data.room.phase, expectedRound: state.data.room.round_num })
       });
+      if (state.code !== data.room.code) return;
       state.data = data;
-      if (data.room.phase === "submitting") {
-        $("clue-text-input").value = "";
-        clearSelectedChar();
-        $("submit-msg").textContent = "";
-      }
       renderRoom();
     } catch (e) {
       toast(e.message);
+    } finally {
+      hostAdvance.busy = false;
     }
   }
 
@@ -1186,7 +1356,6 @@
         body: JSON.stringify({ name: state.name })
       });
       state.lastRevealKey = "";
-      $("clue-text-input").value = "";
       clearSelectedChar();
       state.data = data;
       renderRoom();
@@ -1199,7 +1368,10 @@
   function refreshLobbyAvatarPicker() {
     const lbl = $("lobby-avatar-label");
     const curAv = getAvatarList().find(a => a.id === state.avatarId);
-    if (lbl && curAv) lbl.textContent = `已选：${curAv.name}${state.avatarColor ? " · 自定义色" : ""}`;
+    if (lbl && curAv) {
+      lbl.textContent = curAv.name;
+      $("portrait-art").innerHTML = renderAvatarSvg(curAv.id, "idle", state.avatarColor);
+    }
     renderAvatarPicker("lobby-avatar-picker", state.avatarId, state.avatarColor, (av) => {
       state.avatarId = av.id;
       refreshLobbyAvatarPicker();
@@ -1218,19 +1390,13 @@
   }
   refreshLobbyAvatarPicker();
 
-  // Re-render stage once deferred ES module (ito-scene3d.js) finishes loading
-  window.addEventListener("load", () => {
-    if (state.data && state.use3D) renderRoom();
-  });
-
   // Restore session on load
   const saved = loadSession();
   if (saved) {
     state.code = saved.code;
     state.name = saved.name;
-    fetchState().then(() => {
-      if (state.data) startPolling();
-    });
+    startPolling();
+    fetchState();
   } else {
     switchView("lobby");
   }

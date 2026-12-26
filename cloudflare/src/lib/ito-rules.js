@@ -147,6 +147,15 @@ export function drawUniqueNumbers(count) {
   return pool.slice(0, n);
 }
 
+// Redraw the whole deal so no seat is favoured.
+export function drawPairNumbers(count) {
+  for (;;) {
+    const numbers = drawUniqueNumbers(count);
+    const [a, b] = [...numbers].sort((x, y) => x - y);
+    if (numbers.length < 2 || a + b <= 100) return numbers;
+  }
+}
+
 export function pickRandomTheme(excludeIds = [], pack = "anime") {
   const blocked = new Set(excludeIds);
   const pool = getThemesByPack(pack);
@@ -158,26 +167,8 @@ export function pickRandomTheme(excludeIds = [], pack = "anime") {
 }
 
 export function validateClueText(text, hasAnimeChar = false) {
-  const trimmed = String(text || "").trim();
-  if (!trimmed && !hasAnimeChar) {
-    return "请至少输入一条线索或选择一名二次元角色";
-  }
-  if (trimmed.length > 60) {
-    return "线索请控制在 60 字以内";
-  }
-  if (trimmed) {
-    // Reject pure numbers or obvious range spoilers like "50", "大概70", "80左右", "50分"
-    if (/^\d{1,3}\s*(分|%|％)?$/.test(trimmed)) {
-      return "不能直接报数字哦，请用二次元角色/作品/梗来暗示！";
-    }
-    if (/(大概|大约|差不多|左右|估计|中间|一半|刚好|正好|就是|我是|我拿|数字)\s*\d{1,3}/.test(trimmed)) {
-      return "线索里好像直接透露了数字范围，换个更隐晦的二次元比喻吧！";
-    }
-    if (/\d{1,3}\s*(左右|上下|以上|以下|出头|多点)/.test(trimmed)) {
-      return "不能直接报范围哦，请用二次元角色/名场面来暗示！";
-    }
-  }
-  return null;
+  if (text != null && text !== "") return "只能提交一个角色，不能附加文字";
+  return hasAnimeChar ? null : "请从内置角色库选择一个角色";
 }
 
 /**

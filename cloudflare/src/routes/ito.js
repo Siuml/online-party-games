@@ -1,10 +1,11 @@
+import { shuffled } from "../lib/shuffle.js";
 // Ito Anime Online (命悬一线 · 二次元线) API routes for Cloudflare Workers + D1
 import {
   ITO_THEME_PACKS,
   ITO_ALL_THEMES,
   getThemesByPack,
   generateRoomCode,
-  drawUniqueNumbers,
+  drawUniqueNumbers, drawPairNumbers,
   pickRandomTheme,
   validateClueText,
   evaluateCoopOrder,
@@ -42,13 +43,13 @@ async function transitionFromSubmitting(db, room) {
   const cardsRes = await db.prepare(
     "SELECT id FROM ito_cards WHERE room_id = ? AND round_num = ?"
   ).bind(room.id, room.round_num).all();
-  const ids = (cardsRes.results || []).map(r => r.id).sort(() => Math.random() - 0.5);
+  const ids = shuffled((cardsRes.results || []).map(r => r.id));
   const nextPhase = room.mode === "pair" ? "pairing" : "ordering";
   const actionDuration = clampDuration(room.action_duration, 120, 15, 600);
   await db.prepare(
     `UPDATE ito_rooms SET phase = ?, order_json = ?, phase_started_at = ?, phase_duration = ?
-     WHERE id = ? AND phase = 'submitting'`
-  ).bind(nextPhase, JSON.stringify(ids), new Date().toISOString(), actionDuration, room.id).run();
+     WHERE id = ? AND phase = 'submitting' AND round_num = ?`
+  ).bind(nextPhase, JSON.stringify(ids), new Date().toISOString(), actionDuration, room.id, room.round_num).run();
 }
 
 async function maybeAutoAdvance(db, room) {
@@ -182,7 +183,7 @@ async function startNextRound(db, room, customTheme = null) {
     : pickRandomTheme(excludeIds, room.theme_pack || "anime");
 
   const nextRound = Number(room.round_num) + 1;
-  const numbers = drawUniqueNumbers(players.length);
+  const numbers = room.mode === "pair" ? drawPairNumbers(players.length) : drawUniqueNumbers(players.length);
   const nowIso = new Date().toISOString();
   const submitDuration = clampDuration(room.submit_duration, 90, 15, 300);
 
@@ -193,16 +194,16 @@ async function startNextRound(db, room, customTheme = null) {
            theme_id = ?, theme_category = ?, theme_text = ?, theme_low_hint = ?, theme_high_hint = ?,
            order_json = '[]', last_summary_json = '',
            phase_started_at = ?, phase_duration = ?
-       WHERE id = ?`
-    ).bind(nextRound, picked.id, picked.category, picked.text, picked.lowHint, picked.highHint, nowIso, submitDuration, room.id)
+       WHERE id = ? AND round_num = ? AND phase = ? AND (SELECT COUNT(*) FROM ito_players WHERE room_id = ?) = ?`
+    ).bind(nextRound, picked.id, picked.category, picked.text, picked.lowHint, picked.highHint, nowIso, submitDuration, room.id, room.round_num, room.phase, room.id, players.length)
   ];
 
   for (let i = 0; i < players.length; i++) {
     stmts.push(
       db.prepare(
         `INSERT INTO ito_cards (room_id, round_num, player_name, card_number, clue_text, anime_char_id, anime_char_name, anime_char_image, anime_title, submitted_at)
-         VALUES (?, ?, ?, ?, '', NULL, '', '', '', NULL)`
-      ).bind(room.id, nextRound, players[i].name, numbers[i])
+         SELECT ?, ?, ?, ?, '', NULL, '', '', '', NULL WHERE EXISTS (SELECT 1 FROM ito_rooms WHERE id = ? AND round_num = ? AND phase = 'submitting' AND phase_started_at = ?) ON CONFLICT(room_id, round_num, player_name) DO NOTHING`
+      ).bind(room.id, nextRound, players[i].name, numbers[i], room.id, nextRound, nowIso)
     );
   }
 
@@ -368,8 +369,13 @@ export function registerItoRoutes(app) {
         if (room.phase !== "waiting") {
           return c.json({ ok: false, message: "当前房间已开局，请等待本局结束后再加入" }, 400);
         }
-        await db.prepare("INSERT INTO ito_players (room_id, name, is_host, score, avatar_id, avatar_color) VALUES (?, ?, 0, 0, ?, ?)")
-          .bind(room.id, name, avatarId, avatarColor).run();
+        const added = await db.prepare(`INSERT INTO ito_players (room_id, name, is_host, score, avatar_id, avatar_color)
+          SELECT id, ?, 0, 0, ?, ? FROM ito_rooms AS r WHERE id = ? AND phase = 'waiting'
+          AND (SELECT COUNT(*) FROM ito_players WHERE room_id = r.id) < 20
+          ON CONFLICT(room_id, name) DO NOTHING`).bind(name, avatarId, avatarColor, room.id).run();
+        if (!added.meta.changes && !await db.prepare("SELECT id FROM ito_players WHERE room_id = ? AND name = ?").bind(room.id, name).first()) {
+          return c.json({ ok: false, message: "房间已满或已开局" }, 409);
+        }
       } else if (body.avatarId !== undefined || body.avatarColor !== undefined) {
         await db.prepare("UPDATE ito_players SET avatar_id = ?, avatar_color = ? WHERE id = ?")
           .bind(avatarId, avatarColor, existing.id).run();
@@ -469,6 +475,7 @@ export function registerItoRoutes(app) {
       }
 
       const freshRoom = await db.prepare("SELECT * FROM ito_rooms WHERE id = ?").bind(room.id).first();
+      if (freshRoom.phase !== "waiting") return c.json(await buildRoomState(db, freshRoom, actor));
       const res = await startNextRound(db, freshRoom, body.customTheme || null);
       if (res.error) return c.json({ ok: false, message: res.error }, 400);
 
@@ -489,20 +496,23 @@ export function registerItoRoutes(app) {
 
       const body = await c.req.json().catch(() => ({}));
       const name = String(body.name || "").trim();
-      const clueText = String(body.clueText || "").trim();
-      const animeCharId = body.animeCharId ? Number(body.animeCharId) : null;
+      const animeCharId = body.animeCharId;
+      if (!Number.isSafeInteger(animeCharId) || animeCharId <= 0 || animeCharId >= 9000000) {
+        return c.json({ ok: false, message: "请从内置角色库选择一个角色" }, 400);
+      }
 
       const card = await db.prepare(
         "SELECT * FROM ito_cards WHERE room_id = ? AND round_num = ? AND player_name = ?"
       ).bind(room.id, room.round_num, name).first();
       if (!card) return c.json({ ok: false, message: "未找到你的本轮手牌" }, 403);
 
+      if (body.cardId !== card.id) return c.json({ ok: false, message: "手牌已更新，请刷新后重新选择" }, 409);
       let charName = "";
       let charImage = "";
       let animeTitle = "";
       if (animeCharId) {
         const ch = await db.prepare(
-          "SELECT id, name, name_cn, name_jp, image, COALESCE(NULLIF(anime_en, ''), anime) as anime FROM anime_characters WHERE id = ?"
+          "SELECT id, name, name_cn, name_jp, image, COALESCE(NULLIF(anime_en, ''), anime) as anime FROM anime_characters WHERE id = ? AND COALESCE(source, '') != 'user-added'"
         ).bind(animeCharId).first();
         if (ch) {
           charName = ch.name_cn
@@ -513,14 +523,16 @@ export function registerItoRoutes(app) {
         }
       }
 
-      const invalidMsg = validateClueText(clueText, Boolean(charName));
+      const invalidMsg = validateClueText(body.clueText, Boolean(charName));
       if (invalidMsg) return c.json({ ok: false, message: invalidMsg }, 400);
 
-      await db.prepare(
+      const saved = await db.prepare(
         `UPDATE ito_cards
-         SET clue_text = ?, anime_char_id = ?, anime_char_name = ?, anime_char_image = ?, anime_title = ?, submitted_at = ?
-         WHERE id = ?`
-      ).bind(clueText, animeCharId, charName, charImage, animeTitle, new Date().toISOString(), card.id).run();
+         SET clue_text = '', anime_char_id = ?, anime_char_name = ?, anime_char_image = ?, anime_title = ?, submitted_at = ?
+         WHERE id = ? AND EXISTS (SELECT 1 FROM ito_rooms WHERE id = ? AND round_num = ?
+           AND phase = 'submitting' AND julianday('now') < julianday(phase_started_at) + phase_duration / 86400.0)`
+      ).bind(animeCharId, charName, charImage, animeTitle, new Date().toISOString(), card.id, room.id, room.round_num).run();
+      if (!saved.meta.changes) return c.json({ ok: false, message: "本轮提交已结束" }, 409);
 
       // Auto-advance to ordering/pairing when everyone has submitted
       const pendingRow = await db.prepare(
@@ -553,20 +565,14 @@ export function registerItoRoutes(app) {
       const incoming = Array.isArray(body.orderIds) ? body.orderIds.map(Number) : [];
       const cardsRes = await db.prepare("SELECT id FROM ito_cards WHERE room_id = ? AND round_num = ?").bind(room.id, room.round_num).all();
       const validIds = new Set((cardsRes.results || []).map(r => r.id));
-      const cleanOrder = [];
-      const seen = new Set();
-      for (const id of incoming) {
-        if (validIds.has(id) && !seen.has(id)) {
-          cleanOrder.push(id);
-          seen.add(id);
-        }
+      if (incoming.length !== validIds.size || new Set(incoming).size !== validIds.size || incoming.some(id => !validIds.has(id))) {
+        return c.json({ ok: false, message: "手牌已变化，请重新排序" }, 409);
       }
-      for (const id of validIds) {
-        if (!seen.has(id)) cleanOrder.push(id);
-      }
-
-      await db.prepare("UPDATE ito_rooms SET order_json = ? WHERE id = ? AND phase = 'ordering'")
-        .bind(JSON.stringify(cleanOrder), room.id).run();
+      const saved = await db.prepare(
+        `UPDATE ito_rooms SET order_json = ? WHERE id = ? AND phase = 'ordering' AND round_num = ? AND order_json = ?
+          AND julianday('now') < julianday(phase_started_at) + phase_duration / 86400.0`
+      ).bind(JSON.stringify(incoming), room.id, room.round_num, JSON.stringify(body.expectedOrder ?? null)).run();
+      if (!saved.meta.changes) return c.json({ ok: false, message: "排序已变化或已结束，请查看最新结果" }, 409);
 
       const updated = await db.prepare("SELECT * FROM ito_rooms WHERE id = ?").bind(room.id).first();
       return c.json(await buildRoomState(db, updated, name));
@@ -626,36 +632,28 @@ export function registerItoRoutes(app) {
         return c.json({ ok: false, message: "请选择一位其他玩家牵红线" }, 400);
       }
 
-      // Check if either player is already locked in an accepted pair
-      const locked = await db.prepare(
-        `SELECT id FROM ito_pairs
-         WHERE room_id = ? AND round_num = ? AND status = 'accepted'
-           AND (from_player IN (?, ?) OR to_player IN (?, ?))`
-      ).bind(room.id, room.round_num, fromPlayer, toPlayer, fromPlayer, toPlayer).first();
-      if (locked) return c.json({ ok: false, message: "你或对方已经牵好红线了" }, 400);
-
-      // If target already sent us a pending invite, auto-accept both ways!
-      const reverse = await db.prepare(
-        `SELECT id FROM ito_pairs
-         WHERE room_id = ? AND round_num = ? AND status = 'pending' AND from_player = ? AND to_player = ?`
-      ).bind(room.id, room.round_num, toPlayer, fromPlayer).first();
-
-      if (reverse) {
-        await db.batch([
-          db.prepare("UPDATE ito_pairs SET status = 'accepted' WHERE id = ?").bind(reverse.id),
-          db.prepare(
-            `UPDATE ito_pairs SET status = 'rejected'
-             WHERE room_id = ? AND round_num = ? AND status = 'pending' AND id != ?
-               AND (from_player IN (?, ?) OR to_player IN (?, ?))`
-          ).bind(room.id, room.round_num, reverse.id, fromPlayer, toPlayer, fromPlayer, toPlayer)
-        ]);
-      } else {
-        await db.prepare(
-          "DELETE FROM ito_pairs WHERE room_id = ? AND round_num = ? AND status = 'pending' AND from_player = ?"
-        ).bind(room.id, room.round_num, fromPlayer).run();
-        await db.prepare(
-          "INSERT INTO ito_pairs (room_id, round_num, from_player, to_player, status) VALUES (?, ?, ?, ?, 'pending')"
-        ).bind(room.id, room.round_num, fromPlayer, toPlayer).run();
+      // Serialize reciprocal requests so the second sender sees the first invitation.
+      const active = `EXISTS (SELECT 1 FROM ito_rooms WHERE id = ? AND round_num = ? AND phase = 'pairing')
+        AND NOT EXISTS (SELECT 1 FROM ito_pairs WHERE room_id = ? AND round_num = ? AND status = 'accepted'
+          AND (from_player IN (?, ?) OR to_player IN (?, ?)))`;
+      const guard = [room.id, room.round_num, room.id, room.round_num, fromPlayer, toPlayer, fromPlayer, toPlayer];
+      const participants = [room.id, room.round_num, fromPlayer, toPlayer];
+      const [, matched, sent] = await db.batch([
+        db.prepare(`DELETE FROM ito_pairs WHERE room_id = ? AND round_num = ? AND from_player = ?
+          AND status = 'pending' AND ${active}`).bind(room.id, room.round_num, fromPlayer, ...guard),
+        db.prepare(`UPDATE ito_pairs SET status = 'accepted' WHERE id = (
+          SELECT id FROM ito_pairs WHERE room_id = ? AND round_num = ? AND to_player = ? AND from_player = ?
+          AND status = 'pending' LIMIT 1) AND ${active}`).bind(...participants, ...guard),
+        db.prepare(`INSERT INTO ito_pairs (room_id, round_num, from_player, to_player, status)
+          SELECT ?, ?, ?, ?, 'pending' WHERE ${active}`).bind(...participants, ...guard),
+        db.prepare(`UPDATE ito_pairs AS p SET status = 'rejected'
+          WHERE room_id = ? AND round_num = ? AND status = 'pending'
+          AND EXISTS (SELECT 1 FROM ito_pairs AS q WHERE q.room_id = p.room_id AND q.round_num = p.round_num
+            AND q.status = 'accepted' AND (q.from_player IN (p.from_player,p.to_player) OR q.to_player IN (p.from_player,p.to_player)))`)
+          .bind(room.id, room.round_num)
+      ]);
+      if (!matched.meta.changes && !sent.meta.changes) {
+        return c.json({ ok: false, message: "牵线已结束或一方已配对" }, 409);
       }
 
       const updated = await db.prepare("SELECT * FROM ito_rooms WHERE id = ?").bind(room.id).first();
@@ -686,16 +684,9 @@ export function registerItoRoutes(app) {
       }
 
       if (accept) {
-        await db.batch([
-          db.prepare("UPDATE ito_pairs SET status = 'accepted' WHERE id = ?").bind(pair.id),
-          db.prepare(
-            `UPDATE ito_pairs SET status = 'rejected'
-             WHERE room_id = ? AND round_num = ? AND status = 'pending' AND id != ?
-               AND (from_player IN (?, ?) OR to_player IN (?, ?))`
-          ).bind(room.id, room.round_num, pair.id, pair.from_player, pair.to_player, pair.from_player, pair.to_player)
-        ]);
+        if (!await acceptPair(db, room, pair.id)) return c.json({ ok: false, message: "邀请已失效" }, 409);
       } else {
-        await db.prepare("UPDATE ito_pairs SET status = 'rejected' WHERE id = ?").bind(pair.id).run();
+        await db.prepare("UPDATE ito_pairs SET status = 'rejected' WHERE id = ? AND status = 'pending'").bind(pair.id).run();
       }
 
       const updated = await db.prepare("SELECT * FROM ito_rooms WHERE id = ?").bind(room.id).first();
@@ -716,6 +707,10 @@ export function registerItoRoutes(app) {
       const actor = String(body.name || "").trim();
       if (actor !== room.host_name) return c.json({ ok: false, message: "仅房主可以推进阶段" }, 403);
 
+      if ((body.expectedPhase != null && body.expectedPhase !== room.phase) ||
+          (body.expectedRound != null && body.expectedRound !== room.round_num)) {
+        return c.json(await buildRoomState(db, room, actor));
+      }
       if (room.phase === "submitting") {
         await transitionFromSubmitting(db, room);
       } else if (room.phase === "ordering" || room.phase === "pairing") {
@@ -739,4 +734,21 @@ export function registerItoRoutes(app) {
       return c.json({ ok: false, message: "推进阶段失败" }, 500);
     }
   });
+}
+
+// One write decides competing acceptances; reject only the winner's other invitations.
+async function acceptPair(db, room, id) {
+  const [claim] = await db.batch([
+    db.prepare(`UPDATE ito_pairs AS p SET status = 'accepted'
+      WHERE id = ? AND status = 'pending'
+      AND EXISTS (SELECT 1 FROM ito_rooms WHERE id = p.room_id AND round_num = p.round_num AND phase = 'pairing')
+      AND NOT EXISTS (SELECT 1 FROM ito_pairs AS q WHERE q.room_id = p.room_id AND q.round_num = p.round_num
+        AND q.status = 'accepted' AND (q.from_player IN (p.from_player,p.to_player) OR q.to_player IN (p.from_player,p.to_player)))`).bind(id),
+    db.prepare(`UPDATE ito_pairs AS p SET status = 'rejected'
+      WHERE room_id = ? AND round_num = ? AND status = 'pending'
+      AND EXISTS (SELECT 1 FROM ito_pairs AS q WHERE q.id = ? AND q.status = 'accepted'
+        AND (q.from_player IN (p.from_player,p.to_player) OR q.to_player IN (p.from_player,p.to_player)))`)
+      .bind(room.id, room.round_num, id)
+  ]);
+  return claim.meta.changes === 1;
 }

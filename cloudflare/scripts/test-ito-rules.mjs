@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  drawUniqueNumbers,
+  drawUniqueNumbers, drawPairNumbers,
   validateClueText,
   evaluateCoopOrder,
   evaluatePairs,
@@ -18,14 +18,24 @@ test("drawUniqueNumbers returns unique numbers in 1..100", () => {
   }
 });
 
-test("validateClueText blocks direct number spoilers and allows ACG clues", () => {
+test("pair deals always allow a non-busting pair", () => {
+  for (const n of [2, 3, 4, 5, 8, 12]) {
+    for (let i = 0; i < 100; i++) {
+      const cards = drawPairNumbers(n).sort((a, b) => a - b);
+      assert.equal(new Set(cards).size, n);
+      assert.ok(cards[0] + cards[1] <= 100);
+    }
+  }
+});
+
+test("only a character without extra text is allowed", () => {
   assert.ok(validateClueText(""));
   assert.equal(validateClueText("", true), null);
   assert.ok(validateClueText("85"));
   assert.ok(validateClueText("大概70"));
   assert.ok(validateClueText("50左右"));
-  assert.equal(validateClueText("开局就领便当的路人"), null);
-  assert.equal(validateClueText("五条悟的无量空处"), null);
+  assert.ok(validateClueText("开局就领便当的路人"));
+  assert.ok(validateClueText("五条悟的无量空处", true));
 });
 
 test("evaluateCoopOrder handles perfect and mistaken orders", () => {
