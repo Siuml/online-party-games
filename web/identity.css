@@ -127,3 +127,35 @@ article em{display:block;font-style:normal;font-size:14px;color:#79420a}
  .playing #guess{font-size:15px}
 }
 @media(max-width:335px){.playing #game .deck{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Four-player walkthrough */
+#help{background:#ffda7b}
+#rules{width:min(540px,96%);max-height:94dvh;padding:16px 20px;border-radius:22px}
+#rules .guideTop{margin-bottom:12px}
+#guideTitle{font-size:21px;margin:0}
+#instructions .goal{background:#d4f1e7;padding:10px 14px;border-radius:12px}
+#instructions ol{padding-left:24px}
+#instructions li{margin:10px 0}
+#instructions li::marker{font-weight:bold;color:#98452e}
+#rules.showing{width:min(880px,96%)}
+#still{display:block;width:100%;height:min(46dvh,54vw);overflow:hidden;position:relative;background:#d4f1e7;padding:0;box-shadow:none;cursor:zoom-in;transform:none}
+#still img{display:block;width:100%;height:100%;object-fit:contain}
+#still[aria-pressed=true]{cursor:zoom-out;overflow:auto}
+#still[aria-pressed=true] img{width:auto;min-width:100%;height:auto;max-width:none}
+#loadNotice:not(:empty){position:absolute;inset:0;display:grid;place-items:center;background:#d4f1e7}
+.guideCaption{margin-top:10px}
+#viewpoint{background:#ffe29b;padding:3px 9px;border-radius:10px}
+#counter{font-variant-numeric:tabular-nums;font-size:14px}
+#narration{margin:8px 0 0;min-height:3.1em}
+#scrub{padding:0;accent-color:#21705d;margin:6px 0;cursor:pointer}
+.guideBar button{flex:1;padding:8px 2px}
+#playFrame{background:var(--sun)}
+@media(max-width:540px){
+ #rules{padding:12px;font-size:15px}
+ #rules .guideBar{gap:5px}
+ #rules .guideBar button{font-size:14px;padding:8px 0}
+ #rules .guideCaption{gap:4px;font-size:14px}
+ #narration{min-height:4.65em}
+ #connection:not([hidden])~#help{font-size:12px;padding:6px 4px}
+ header{gap:4px;flex-wrap:wrap}
+}

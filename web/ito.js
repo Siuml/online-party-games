@@ -1151,6 +1151,7 @@
     $("btn-close-rules").focus();
   });
   function dismissRules() {
+    $("rules-modal").dispatchEvent(new Event("close"));
     $("rules-modal").classList.add("hidden");
     document.querySelector(".ito-app").inert = false;
     $("btn-rules-modal").focus();

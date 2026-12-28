@@ -1,0 +1,6 @@
+2026-12-28T17:01:26.719Z | P3 四人定格演示（无独立任务编号） | 未提交
+修改 web/ito.html、web/ito-print.css、web/ito.js、web/identity.html、web/identity-demo.js。新增 web/game-replay.js、web/ito-demo.js、web/assets/ito-demo/0.png 至 21.png、工作区命悬一线-四人定格演示.html、本记录。复用现有贴贴猜猜演示素材。
+开始页玩法说明内手动翻页，支持缩放、进度、可选自动翻页及红线直达。本地隔离 D1 + Edge 四人双模式录制，禁用外部头像资源，使用文字卡。临时测试输出 cloudflare/output/playwright/ito-story。
+验证：390、1280 宽 Edge，两个页面 45 帧、前进、后退、缩放、返回、重开、红线入口通过。离线两份截图与网页逐一一致，git diff --check 通过。未测试（Not Tested）：真实手机、线上环境（本地验证，未部署）。
+2026-12-28T17:07:00.172Z | P3 四人演示翻页（无独立任务编号） | 未提交
+修改 web/game-replay.js、web/ito.html、web/identity.html、工作区两份四人定格演示.html 和本记录。滚轮上下翻页，按空格前进，放大图片保留滚动。Edge 本地验证双游戏滚轮、空格、放大、末帧、红线跳转通过；离线脚本语法通过。Wrangler dry-run 成功。

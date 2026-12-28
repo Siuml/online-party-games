@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>命悬一线 · 二次元线</title>
   <link rel="stylesheet" href="ito.css" />
-  <link rel="stylesheet" href="ito-print.css">
+  <link rel="stylesheet" href="ito-print.css?v=guide">
 </head>
 <body class="page-ito">
   <div class="ito-app">
@@ -452,10 +452,14 @@
   <div id="rules-modal" class="modal hidden" aria-label="玩法说明" role="dialog" aria-modal="true">
     <div class="modal-card card">
       <div class="panel-head">
-        <h3>玩法说明</h3>
+        <h3 id="guideTitle">玩法说明</h3>
         <button id="btn-close-rules" class="btn-chip" type="button">关闭</button>
       </div>
-      <div class="rules-body">
+      <div class="rules-body" id="instructions">
+        <div class="demo-choice">
+          <button class="btn-primary" id="watch">四人定格演示 · 蛛丝排序</button>
+          <button class="btn-secondary" id="watchPair" data-start="10">四人定格演示 · 红线配对</button>
+        </div>
         <h4>蛛丝模式（合作排序）</h4>
         <ul>
           <li>每局每人秘密抽 1 张 <strong>1～100</strong> 数字牌。</li>
@@ -472,10 +476,23 @@
           <li>亮牌后，两人数字相加 <strong>≤ 100 且最接近 100</strong> 得高分，<strong>正好 100</strong> 触发「天选搭档」+5 分！超过 100 爆牌 0 分。</li>
         </ul>
       </div>
+      <section id="replay" hidden>
+    <button id="still" aria-label="放大画面" aria-pressed="false"><img id="frame" alt=""><span id="loadNotice"></span></button>
+    <div class="tools guideCaption"><b id="viewpoint"></b><span id="counter"></span></div>
+    <p id="narration"></p>
+    <input id="scrub" type="range" min="1" value="1" aria-label="演示进度">
+    <div style="font-size:13px;text-align:center;margin-bottom:6px">滚轮上下翻页 · 空格下一帧 · 点击画面放大</div>
+    <div class="tools guideBar">
+      <button id="backRules">规则</button><button id="prevFrame">上一步</button>
+      <button id="playFrame">自动翻页</button><button id="nextFrame">下一步</button>
+    </div>
+  </section>
     </div>
   </div>
 
   <script src="ito-avatars.js"></script>
-  <script src="ito.js?v=role2"></script>
+  <script src="ito.js?v=role3"></script>
+  <script src="game-replay.js?v=2"></script>
+  <script src="ito-demo.js"></script>
 </body>
 </html>

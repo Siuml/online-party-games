@@ -1,0 +1,5 @@
+2026-12-28T16:48:01.111Z | P3-ID-DEMO 四人定格演示
+修改 web/identity.html、web/identity.css；新增 web/identity-demo.js、web/assets/identity-demo/0.png 至 22.png。
+按用户要求把规则和四人实况逐帧演示放在开局页右上角，演示不调用房间接口。
+验证：23 张原图与回放逐一比对一致；浏览器验收待完成。
+提交：未提交
