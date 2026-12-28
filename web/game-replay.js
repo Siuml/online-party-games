@@ -17,6 +17,7 @@ function setupReplay(frames,folder){
   function zoom(on){
     still.setAttribute('aria-pressed',String(on));
     still.setAttribute('aria-label',on?'缩小画面':'放大画面');
+    still.style.touchAction=on?'auto':'pan-y pinch-zoom';
     still.scrollTo(0,0);
   }
   function show(n,auto){
@@ -86,6 +87,27 @@ function setupReplay(frames,folder){
   function step(direction){
     const next=index+direction;
     if(next>=0 && next<frames.length)show(next,false);
+  }
+  // Leave vertical scrolling, pinch zoom and enlarged-image panning to the browser.
+  let swipe=null;
+  still.addEventListener('touchstart',e=>{
+    swipe=e.touches.length===1 && still.getAttribute('aria-pressed')!=='true'
+      ? e.touches[0] : null;
+  },{passive:true});
+  still.addEventListener('touchcancel',()=>{swipe=null});
+  still.addEventListener('touchend',e=>{
+    const start=swipe;
+    swipe=null;
+    if(!start || e.touches.length)return;
+    const end=e.changedTouches[0];
+    const dx=end.clientX-start.clientX;
+    const dy=end.clientY-start.clientY;
+    if(Math.abs(dx)<40 || Math.abs(dx)<1.5*Math.abs(dy))return;
+    if(e.cancelable)e.preventDefault();
+    step(dx<0?1:-1);
+  },{passive:false});
+  if(matchMedia('(pointer: coarse)').matches){
+    get('replayHint').textContent='左滑下一帧 · 右滑上一帧 · 轻点画面放大';
   }
   dialog.addEventListener('keydown',e=>{
     if(get('replay').hidden || e.ctrlKey || e.altKey || e.metaKey || e.isComposing)return;
