@@ -337,7 +337,7 @@
         if (!term) items.splice(18);
       }
       if (!items.length) {
-        grid.textContent = "没找到线索，请换个关键词或换一批。";
+        grid.textContent = "没找到？可以在上方直接填写角色名。";
         return;
       }
       grid.innerHTML = "";
@@ -366,6 +366,7 @@
 
   function selectAnimeChar(ch) {
     if (state.submitting) return;
+    if (ch.id != null) $("manual-role").value = "";
     state.selectedChar = ch;
     state.submitError = "";
     updateSubmitButton();
@@ -384,6 +385,7 @@
   }
 
   function clearSelectedChar() {
+    $("manual-role").value = "";
     state.selectedChar = null;
     state.submitError = "";
     updateSubmitButton();
@@ -750,6 +752,9 @@
       $("btn-toggle-secret").textContent = "隐藏数字";
     }
 
+    $("vote-skip").disabled = !!state.voting || room.skip_voted;
+    $("vote-skip").textContent = room.skip_voted ? "已投换题票" : "投票换题";
+    $("skip-progress").textContent = `已投 ${room.skip_count} 票，满 ${room.skip_required} 票换题 · 清空线索、重发数字、重新计时`;
     $("submit-progress-text").textContent = `${room.submitted_count} / ${room.total_players}`;
     $("submit-status-list").innerHTML = cards.map(c =>
       `<li class="${c.submitted ? "done" : ""}">${c.submitted ? "✓ " : "… "}${esc(c.player_name)}</li>`
@@ -773,7 +778,9 @@
 
   function updateSubmitButton() {
     const card = state.data?.cards?.find(c => c.player_name === state.name);
-    const saved = card?.submitted && card.anime_char_id === state.selectedChar?.id;
+    $("manual-role").disabled = !!state.submitting;
+    const saved = card?.submitted && card.anime_char_id === state.selectedChar?.id &&
+      (card.anime_char_id != null || card.anime_char_name === state.selectedChar?.name);
     const button = $("btn-submit-clue");
     button.disabled = !card || !state.selectedChar || saved || state.submitting;
     button.textContent = state.submitting ? "提交中…" : saved ? "已提交" : card?.submitted ? "更换线索" : "提交线索";
@@ -1491,6 +1498,33 @@
     loadAnimeLibrary("");
   });
 
+  $("manual-role").addEventListener("input", e => {
+    const name = e.target.value.trim();
+    if (name) selectAnimeChar({ id: null, name, anime: "手写角色" });
+    else clearSelectedChar();
+  });
+
+  $("vote-skip").addEventListener("click", async () => {
+    const card = getMyCard();
+    if (!card || state.voting || state.data.room.skip_voted) return;
+    const key = state.cardKey;
+    state.voting = true;
+    $("vote-skip").disabled = true;
+    try {
+      const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/skip-vote`, {
+        method: "POST", signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ name: state.name, cardId: card.id })
+      });
+      if (key === state.cardKey && state.data?.room.phase === "submitting") state.data = data;
+    } catch (e) {
+      toast(e.message);
+      fetchState(true);
+    } finally {
+      state.voting = false;
+      if (state.data) renderRoom();
+    }
+  });
+
   $("btn-submit-clue").addEventListener("click", async () => {
     const card = getMyCard();
     if (!card || state.submitting || !state.selectedChar) return;
@@ -1502,7 +1536,8 @@
     try {
       const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/submit`, {
         method: "POST", signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({ name: state.name, cardId: card.id, animeCharId: state.selectedChar.id })
+        body: JSON.stringify({ name: state.name, cardId: card.id, animeCharId: state.selectedChar.id,
+          roleName: state.selectedChar.id == null ? state.selectedChar.name : undefined })
       });
       if (current()) state.data = data;
     } catch (e) {
@@ -1524,7 +1559,7 @@
     try {
       const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/advance`, {
         method: "POST",
-        body: JSON.stringify({ name: state.name, expectedPhase: state.data.room.phase, expectedRound: state.data.room.round_num })
+        body: JSON.stringify({ name: state.name, expectedStart: state.data.room.phase_started_at, expectedPhase: state.data.room.phase, expectedRound: state.data.room.round_num })
       });
       if (state.code !== data.room.code) return;
       state.data = data;
