@@ -8,3 +8,4 @@
 2026-12-29 11:33:13 +08:00 | P1-ID-PACKS | web/identity.js、web/identity.css、web/identity.html：动物牌外新增五套 24 张主题牌组，复用房主换牌机制，更新规则与样式。本地隔离 D1，Node 语法、git diff --check、test-identity.mjs 2～8人通过；Playwright 双人六套开局/猜中/结算、重载同步和自定义存档恢复通过。初次测试未满足提前结算条件、重复处理确认框和等待隐藏选项，调整测试后分段复验。截图位于 cloudflare/output/playwright/pack-*.png。未测试（Not Tested）：实体手机及生产环境，本次限本地开发。未提交。
 2026-12-29T03:45:53.924Z | P1-ID-PACKEDIT | 新增 web/identity-packs.js，修改 web/identity.js、web/identity.html、web/identity.css：17 套分组牌库，预填编辑、恢复和按牌名保图。待本地验证。未提交。
 2026-12-29 11:49:00 +08:00 | P1-ID-PACKEDIT | 17 套共 408 个不同牌名，语法和差异检查通过。独立本地 D1：test-identity.mjs 2～8 人通过。浏览器逐套检查编辑预填、空牌与重复校验、恢复和取消，二次元2 改为20张后重载、朋友端同步、图标和开局通过。截图 cloudflare/output/playwright/packedit-phone.png。实体手机、生产环境未测试（Not Tested），本次仅本地。未提交。
+2026-12-29 11:52:21 +08:00 | P1-ID-PACKS / P1-ID-PACKEDIT | 牌库及编辑功能提交 7597da1153dbbc8846a83bfbdc8c0f3dc7be62d6。发布前两项脚本语法、暂存差异检查通过；已核实 main 自动部署使用 cloudflare/wrangler.jsonc。
