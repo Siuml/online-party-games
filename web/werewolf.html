@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Noto+Serif+SC:wght@400;600;700;900&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="werewolf.css"/>
+  <link rel="stylesheet" href="werewolf.css?v=result1"/>
   <link rel="stylesheet" href="room-sync.css?v=1">
 </head>
 <body>
@@ -439,6 +439,10 @@
             <p class="ww-round-info">第 <span id="ww-round-num">1</span> 轮</p>
           </div>
 
+          <div class="ww-sub-card" id="ww-result-card" style="display:none">
+            <div id="ww-all-roles"></div>
+          </div>
+
           <div class="ww-sub-card" id="ww-speak-order-card" style="display:none">
             <h2>发言顺序</h2>
             <p class="ww-current-speaker" id="ww-current-speaker"></p>
@@ -500,17 +504,14 @@
             <div id="ww-night-deaths"></div>
           </div>
 
-          <div class="ww-sub-card" id="ww-result-card" style="display:none">
-            <div id="ww-all-roles"></div>
-          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <footer class="ww-footer"><p>NOCTURNE ARCHIVE · 每人仅可阅览自身机密档案</p></footer>
+  <footer class="ww-footer"><p>NOCTURNE ARCHIVE · 对局结束后公开本局词语与提示</p></footer>
 </div>
 <script src="room-sync.js?v=1"></script>
-  <script src="werewolf.js?v=seats3-sync1"></script>
+  <script src="werewolf.js?v=result1"></script>
 </body>
 </html>

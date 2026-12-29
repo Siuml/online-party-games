@@ -89,3 +89,13 @@ export function drawWerewolfWords(random = Math.random) {
   const hint = [pick(wordHints), pick(blankHints)].join(" / ");
   return { wolf, civilian, hint };
 }
+
+export function werewolfPlayerWord(room, role) {
+  switch (role) {
+    case "wolf": return room.wolf_word;
+    case "civilian": return room.civilian_word;
+    case "angel": return "🐺" + room.wolf_word + " | 👤" + room.civilian_word;
+    case "blank": return "提示词: " + (room.blank_hint || "?");
+    default: return null;
+  }
+}

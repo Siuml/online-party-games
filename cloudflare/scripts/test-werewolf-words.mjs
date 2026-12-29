@@ -61,6 +61,7 @@ async function testRooms(label, send, checksSeat) {
     const getMe = async name => (await request(myPath(name), name)).me;
     const players = await Promise.all(names.map(getMe));
     const blank = players.find(player => player.role === "blank");
+    let answers;
     if (angel) {
       const setter = players.find(player => player.is_word_setter);
       assert.equal(setter.role, "angel");
@@ -68,6 +69,7 @@ async function testRooms(label, send, checksSeat) {
       const words = { wolf_word: "moon", civilian_word: "sun", blank_hint: "space object" };
       assert.equal((await request(room + "/set-words", setter.name, { name: setter.name, ...words })).ok, true);
       assert.equal((await getMe(blank.name)).word, "提示词: " + words.blank_hint);
+      answers = { guess_wolf: words.wolf_word, guess_civilian: words.civilian_word };
     } else {
       const hint = blank.word.split(": ")[1];
       const assigned = players.filter(player => player !== blank).map(player => player.word);
@@ -76,11 +78,43 @@ async function testRooms(label, send, checksSeat) {
       assert.ok(wolfWord, "Both clues must come from the assigned main word");
       assert.equal(assigned.filter(word => word === wolfWord).length, wolf);
       assert.equal((await getMe(blank.name)).word, blank.word);
-      if (checksSeat) assert.equal((await request(myPath(blank.name), "no-seat")).status, 403);
+      answers = { guess_wolf: wolf ? wolfWord : "", guess_civilian: main };
     }
+    const before = await Promise.all(names.map(getMe));
+    assert.ok(before.every(player => player.all_roles === null));
+    const guess = await request(room + "/guess", blank.name, { name: blank.name, ...answers });
+    assert.equal(guess.correct, true);
     const publicRoom = await request(room);
+    assert.equal(publicRoom.room.phase, "finished");
     for (const field of ["wolf_word", "civilian_word", "blank_hint"]) {
       assert.ok(!(field in publicRoom.room));
+      assert.ok(publicRoom.players.every(player => !(field in player) && !("word" in player)));
+    }
+    const after = await Promise.all(names.map(getMe));
+    const expected = new Map(before.map(player => [player.name, player.word]));
+    const expectedRoles = new Map(after.map(player => [player.name, player.role]));
+    for (const viewer of after) {
+      assert.equal(viewer.all_roles.length, names.length);
+      assert.deepEqual(new Map(viewer.all_roles.map(row => [row.name, row.word])), expected);
+      assert.deepEqual(new Map(viewer.all_roles.map(row => [row.name, row.role])), expectedRoles);
+    }
+    if (checksSeat) {
+      assert.equal((await request(myPath(blank.name), "no-seat")).status, 403);
+      assert.equal((await request(room + "/replay", host, { name: host })).ok, true);
+      assert.ok((await Promise.all(names.map(getMe))).every(player => player.word === null && player.all_roles === null));
+      if (wolf && !angel) {
+        assert.equal((await request(room + "/start", host, { name: host })).ok, true);
+        const nextBlank = (await Promise.all(names.map(getMe))).find(player => player.role === "blank");
+        const wrong = await request(room + "/guess", nextBlank.name, {
+          name: nextBlank.name, guess_wolf: "no matching wolf word", guess_civilian: "no matching civilian word"
+        });
+        assert.equal(wrong.correct, false);
+        assert.equal((await request(room)).room.phase, "discussion");
+        const eliminated = await getMe(nextBlank.name);
+        assert.equal(eliminated.alive, false);
+        assert.equal(eliminated.all_roles.length, names.length);
+        assert.ok(eliminated.all_roles.every(row => !("word" in row)));
+      }
     }
     console.log(`PASS ${label}: wolf=${wolf}, angel=${angel}`);
   }

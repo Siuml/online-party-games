@@ -823,6 +823,20 @@ input[type="text"]:focus,
   font-size: 0.9rem;
 }
 
+.ww-result-role-row {
+  padding: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+.ww-result-role-row:last-child { border-bottom: 0; }
+.ww-result-player {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ww-result-player strong, .ww-result-word { overflow-wrap: anywhere; }
+.ww-result-player span { flex-shrink: 0; }
+.ww-result-word { margin-top: 3px; font-size: 0.9rem; }
+
 /* Modal */
 .ww-modal-overlay {
   position: fixed;

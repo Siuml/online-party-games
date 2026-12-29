@@ -2,7 +2,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { fileURLToPath } from "url";
 import path from "path";
-import { drawWerewolfWords } from "./werewolf-words.js";
+import { drawWerewolfWords, werewolfPlayerWord } from "./werewolf-words.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -140,6 +140,7 @@ export function setupWerewolfRoutes(app, deps) {
 
   // ====== Get My Info (PRIVATE - only shows my role) ======
   app.get("/api/werewolf/rooms/:code/me", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
     try {
       await ensureTables();
       const name = req.query.name;
@@ -175,15 +176,14 @@ export function setupWerewolfRoutes(app, deps) {
         if (room.angel_count > 0 && player.role === "angel") me.is_word_setter = true;
       }
 
-      if (phase === "finished" || !player.alive) {
+      if (phase === "finished") {
+        me.all_roles = allPlayers.map(p => ({ name: p.name, role: p.role, word: werewolfPlayerWord(room, p.role) }));
+      } else if (!player.alive) {
         me.all_roles = allPlayers.map(p => ({ name: p.name, role: p.role }));
       }
 
       if (phase !== "waiting" && phase !== "setup") {
-        if (player.role === "angel") { me.word = "🐺" + room.wolf_word + " | 👤" + room.civilian_word; }
-        else if (player.role === "wolf") { me.word = room.wolf_word; }
-        else if (player.role === "civilian") { me.word = room.civilian_word; }
-        else if (player.role === "blank") { me.word = "提示词: " + (room.blank_hint || "?"); }
+        me.word = werewolfPlayerWord(room, player.role);
         if (player.role === "blank" && player.alive) {
           const guessPhases = phase === "discussion" || phase === "voting" || phase === "voting2" || phase === "blank_guess";
           me.can_guess = guessPhases && (phase !== "blank_guess" || room.pending_blank_name === player.name);

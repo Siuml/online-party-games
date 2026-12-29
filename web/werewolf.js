@@ -144,6 +144,7 @@ const syncBadge = roomSyncButton(() => refresh(true));
 let pendingRefresh;
 function resetRoom() {
   WW("ww-word-modal").style.display="none";
+  WW("ww-all-roles").replaceChildren();
   pendingRefresh?.abort();
   pendingRefresh = null;
   syncBadge.reset();
@@ -263,6 +264,7 @@ function render() {
   WW("ww-room-code-display").textContent = room.code;
   WW("ww-waiting-area").style.display = running?"none":"block";
   WW("ww-game-area").style.display = running?"block":"none";
+  if (phase !== "finished") WW("ww-all-roles").replaceChildren();
 
   if(phase!=="setup") WW("ww-word-modal").style.display="none";
   if(phase!=="voting" && phase!=="voting2") S.voteKey=null;
@@ -696,7 +698,33 @@ function renderResult(room, me) {
   if (me?.role===room.winner) txt += " 🎉 你赢了！";
   WW("ww-result-text").textContent = txt;
 
-  renderRoleRows("ww-all-roles", me?.all_roles || null, roleNames);
+  const rows = me?.all_roles;
+  const list = WW("ww-all-roles");
+  list.replaceChildren();
+  if (Array.isArray(rows) && rows.length) {
+    const heading = document.createElement("h2");
+    heading.textContent = "本局词语与提示";
+    list.append(heading);
+    for (const player of rows) {
+      const row = document.createElement("div");
+      row.className = "ww-result-role-row";
+      const header = document.createElement("div");
+      header.className = "ww-result-player";
+      const name = document.createElement("strong");
+      name.textContent = player.name;
+      const role = document.createElement("span");
+      role.textContent = roleNames[player.role] || player.role;
+      header.append(name, role);
+      row.append(header);
+      if (player.word) {
+        const word = document.createElement("div");
+        word.className = "ww-result-word";
+        word.textContent = ["wolf", "civilian"].includes(player.role) ? "词语：" + player.word : player.word;
+        row.append(word);
+      }
+      list.append(row);
+    }
+  }
   ["ww-vote-area","ww-night-area","ww-guess-area","ww-discussion-actions","ww-night-result"].forEach(id => WW(id).style.display="none");
   stopCountdown();
 }
