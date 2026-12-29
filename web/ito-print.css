@@ -304,3 +304,8 @@ summary:hover{color:var(--red)}
 
 .clue-rank + .clue-char-name{padding:14px 0;font:800 19px/1.4 var(--serif);overflow-wrap:anywhere}
 #panel-reveal,#solo-results{min-width:0;max-width:100%}
+
+.skip-vote{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.skip-vote .hint{flex:1 1 215px;margin:0}
+.manual-role{margin:14px 0}
+#manual-role{width:100%}

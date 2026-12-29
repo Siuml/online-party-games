@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>命悬一线 · 主题推理</title>
   <link rel="stylesheet" href="ito.css" />
-  <link rel="stylesheet" href="ito-print.css?v=solo1">
+  <link rel="stylesheet" href="ito-print.css?v=skip1">
   <link rel="stylesheet" href="room-sync.css?v=1">
 </head>
 <body class="page-ito">
@@ -292,6 +292,10 @@
 
       <!-- 线索提交阶段 -->
       <section id="panel-submitting" class="room-panel hidden">
+        <div class="skip-vote">
+          <button type="button" class="btn-chip" id="vote-skip">投票换题</button>
+          <span class="hint" id="skip-progress" role="status"></span>
+        </div>
         <div class="submit-layout">
           <!-- 本人秘密数字卡 -->
           <div class="card secret-card">
@@ -310,8 +314,11 @@
           <!-- 线索提交与二次元角色搜索 -->
           <div class="card">
             <h3>选一张线索卡</h3>
-            <p class="hint">每轮只能选一张内置线索卡，不能附加文字。<strong>不能直接报数。</strong></p>
+            <p class="hint">选一张素材卡，或直接填写一个角色名。<strong>不能直接报数。</strong></p>
 
+            <label class="field manual-role">没找到想选的角色？
+              <input id="manual-role" type="text" maxlength="20" autocomplete="off" placeholder="输入角色名，最多 20 字，不写句子" />
+            </label>
             <div id="selected-char-preview" class="selected-char hidden">
               <img id="selected-char-img" src="" alt="" />
               <div class="selected-char-info">
@@ -477,6 +484,8 @@
           <button class="btn-secondary" id="watchPair" data-start="10">四人定格演示 · 红线配对</button>
           <button class="btn-secondary" id="watchSolo" data-start="22">四人定格演示 · 个人排序</button>
         </div>
+        <h4>选择线索与投票换题</h4>
+        <p>所有题库都可以手写一个角色名，不能写句子或报数字。提交阶段每人可投一票，超过半数就换同题库的新题，清空线索、重发数字并重新计时，不扣分、不消耗局数。</p>
         <h4>蛛丝模式（合作排序）</h4>
         <ul>
           <li>每局每人秘密抽 1 张 <strong>1～100</strong> 数字牌。</li>
@@ -517,7 +526,7 @@
 
   <script src="ito-avatars.js"></script>
   <script src="room-sync.js?v=1"></script>
-  <script src="ito.js?v=guess1-sync1"></script>
+  <script src="ito.js?v=skip1"></script>
   <script src="game-replay.js?v=4"></script>
   <script src="ito-demo.js?v=solo1"></script>
 </body>

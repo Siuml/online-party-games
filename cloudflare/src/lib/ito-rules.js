@@ -166,6 +166,15 @@ export function pickRandomTheme(excludeIds = [], pack = "anime") {
   return list[buf[0] % list.length];
 }
 
+export function normalizeRoleName(value) {
+  if (typeof value !== "string" || value.length > 64) return "";
+  const name = value.normalize("NFKC").trim();
+  if (!/^\p{L}[\p{L}\p{M}]*(?:[ ·・’'-][\p{L}\p{M}]+){0,3}$/u.test(name)) return "";
+  if ([...name].length > 20 || /^(?:[零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰]+|one|two|three|four|five|six|seven|eight|nine|ten)$/i.test(name)) return "";
+  if (/我(?:的|是|有|选|想|觉|拿|抽|叫|要|比)|数字|点数|这张|大于|小于|比你|比我|^(?:this is|i am|my |i think|i choose)/i.test(name)) return "";
+  return name;
+}
+
 export function validateClueText(text, hasAnimeChar = false) {
   if (text != null && text !== "") return "只能提交一个角色，不能附加文字";
   return hasAnimeChar ? null : "请从内置角色库选择一个角色";
