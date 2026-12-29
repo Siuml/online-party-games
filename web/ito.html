@@ -134,10 +134,13 @@
       </footer>
       <dialog id="portrait" aria-labelledby="portrait-heading">
         <div class="avatar-picker-head">
-          <h3 id="portrait-heading">选择形象</h3>
-          <button type="button" id="portrait-done" class="btn-primary">完成</button>
+          <h3 id="portrait-heading">我的形象</h3>
+          <button type="button" id="portrait-close" aria-label="关闭，自动保存">×</button>
         </div>
+        <label class="portrait-name">姓名<input id="portrait-name" type="text" maxlength="20" placeholder="输入游戏昵称" /></label>
         <div id="lobby-avatar-picker" class="avatar-picker-grid"></div>
+          <input type="file" hidden id="lobby-photo" accept="image/jpeg,image/png,image/webp">
+          <p class="photo-note" role="status" id="lobby-photo-note">同房可见 · JPG / PNG / WebP，最大 8 MB</p>
         <div class="color-picker-row">
           <span class="hint" style="font-weight:800;">配色</span>
           <div id="lobby-color-swatches" class="color-swatches"></div>
@@ -183,6 +186,8 @@
             <hr class="divider" />
             <details><summary>更换形象与配色</summary>
             <div id="room-avatar-picker" class="avatar-picker-grid compact"></div>
+          <input type="file" hidden id="room-photo" accept="image/jpeg,image/png,image/webp">
+          <p class="photo-note" role="status" id="room-photo-note">同房可见 · JPG / PNG / WebP，最大 8 MB</p>
             <div class="color-picker-row compact">
               <span class="hint" style="font-weight:800;">换色：</span>
               <div id="room-color-swatches" class="color-swatches"></div>

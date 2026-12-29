@@ -12,7 +12,7 @@
   const state = {
     code: "",
     name: "",
-    avatarId: "cat",
+    avatarId: "fox",
     avatarColor: "",
     use3D: savedUse3D,
     data: null,
@@ -27,8 +27,40 @@
     dragCardId: null
   };
 
+  const isPhoto = id => typeof id === "string" && id.startsWith("data:image/jpeg;base64,");
+  const retired = new Set(["cat", "bear", "shiba", "deer", "loopy"]);
   function getAvatarList() {
-    return Array.isArray(window.ITO_AVATARS) ? window.ITO_AVATARS : [{ id: "cat", name: "小黑猫" }];
+    return window.ITO_AVATARS.filter(av => !retired.has(av.id));
+  }
+
+  async function makeThumbnail(file) {
+    if (!file.size || file.size > 8 * 1024 * 1024) throw Error("请选择不超过 8 MB 的图片");
+    const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const header = String.fromCharCode(...bytes);
+    if (!(bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) &&
+        !header.startsWith("\x89PNG\r\n\x1a\n") &&
+        !(header.startsWith("RIFF") && header.endsWith("WEBP"))) {
+      throw Error("请选择 JPG、PNG 或 WebP 图片");
+    }
+    const bitmap = await createImageBitmap(file).catch(() => { throw Error("图片无法读取，请换一张"); });
+    try {
+      const { width, height } = bitmap;
+      if (width * height > 32000000) throw Error("图片分辨率太高，请先缩小图片");
+      const side = Math.min(width, height);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 96;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff9ed";
+      ctx.fillRect(0, 0, 96, 96);
+      ctx.drawImage(bitmap, (width - side) / 2, (height - side) / 2, side, side, 0, 0, 96, 96);
+      for (const quality of [0.83, 0.65, 0.45]) {
+        const url = canvas.toDataURL("image/jpeg", quality);
+        if (isPhoto(url) && url.length <= 8192) return url;
+      }
+      throw Error("无法压缩头像，请换一张图片");
+    } finally {
+      bitmap.close();
+    }
   }
 
   function getColorList() {
@@ -36,6 +68,7 @@
   }
 
   function renderAvatarSvg(avatarId, mood = "idle", customColor = "") {
+    if (isPhoto(avatarId)) return `<img class="avatar-photo" alt="" src="${esc(avatarId)}">`;
     return typeof window.renderChibiSvg === "function" ? window.renderChibiSvg(avatarId, mood, customColor) : "";
   }
 
@@ -51,9 +84,49 @@
       const badge = av.tag ? `<span class="meme-badge">${esc(av.tag)}</span>` : "";
       const colorToUse = selectedId === av.id ? selectedColor : "";
       btn.innerHTML = `${badge}${renderAvatarSvg(av.id, selectedId === av.id ? "excited" : "idle", colorToUse)}<span>${esc(av.name)}</span>`;
-      btn.addEventListener("click", () => onPick(av));
+      btn.addEventListener("click", () => {
+        ++photoRevision;
+        setPhotoBusy(false);
+        note.classList.remove("error");
+        note.textContent = note.dataset.hint;
+        onPick(av);
+      });
       el.appendChild(btn);
     }
+    const kind = containerId === "room-avatar-picker" ? "room" : "lobby";
+    const input = $(kind + "-photo");
+    const note = $(kind + "-photo-note");
+    const photo = isPhoto(selectedId);
+    $(kind + "-color-swatches").closest(".color-picker-row").hidden = photo;
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "avatar-option upload" + (photo ? " selected" : "");
+    add.innerHTML = (photo ? renderAvatarSvg(selectedId) : '<strong aria-hidden="true">＋</strong>') +
+      (photo ? "<span>更换图片</span>" : "<span>上传头像</span>");
+    add.onclick = () => input.click();
+    el.appendChild(add);
+    input.onchange = async () => {
+      const file = input.files[0];
+      input.value = "";
+      if (!file) return;
+      const room = state.code;
+      const revision = ++photoRevision;
+      if (kind === "lobby") setPhotoBusy(true);
+      note.classList.remove("error");
+      note.textContent = "正在处理图片…";
+      try {
+        const id = await makeThumbnail(file);
+        if (revision !== photoRevision || state.code !== room) return;
+        note.textContent = note.dataset.hint;
+        onPick({ id, name: "自定义头像" });
+      } catch (error) {
+        if (revision !== photoRevision) return;
+        note.classList.add("error");
+        note.textContent = error.message;
+      } finally {
+        if (kind === "lobby" && revision === photoRevision) setPhotoBusy(false);
+      }
+    };
   }
 
   function renderColorSwatches(containerId, selectedColor, onPickColor) {
@@ -75,6 +148,13 @@
   }
 
   const $ = (id) => document.getElementById(id);
+  let photoRevision = 0;
+  function setPhotoBusy(busy) {
+    $("btn-create-room").disabled = busy;
+    $("btn-join-room").disabled = busy;
+  }
+  for (const note of document.querySelectorAll(".photo-note")) note.dataset.hint = note.textContent;
+
 
   function saveSession(code, name) {
     state.code = code;
@@ -404,7 +484,7 @@
   let sceneLoad;
   function renderRoundtable(room, players, cards, pairs) {
     if (state.use3D && !sceneLoad && !window.ItoScene3D) {
-      sceneLoad = import("./ito-scene3d.js").then(() => {
+      sceneLoad = import("./ito-scene3d.js?v=photo1").then(() => {
         const latest = state.data;
         if (state.use3D && latest) renderRoundtable(latest.room, latest.players, latest.cards || [], latest.pairs || []);
       }).catch(() => {
@@ -562,7 +642,7 @@
     $("waiting-player-count").textContent = String(players.length);
     const list = $("waiting-player-list");
     list.innerHTML = players.map(p =>
-      `<li class="${p.is_host ? "is-host" : ""}">${p.is_host ? "👑 " : ""}${esc(p.name)}</li>`
+      `<li class="${p.is_host ? "is-host" : ""}">${renderAvatarSvg(p.avatar_id, "idle", p.avatar_color)}${p.is_host ? "👑 " : ""}${esc(p.name)}</li>`
     ).join("");
 
     const meObj = players.find(p => p.name === state.name);
@@ -570,13 +650,13 @@
     if (meObj && typeof meObj.avatar_color === "string") state.avatarColor = meObj.avatar_color;
 
     async function pushAvatarUpdate(avatarId, avatarColor, label) {
-      state.avatarId = avatarId;
-      state.avatarColor = avatarColor;
+      const roomCode = state.code;
       try {
         const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/avatar`, {
           method: "POST",
           body: JSON.stringify({ name: state.name, avatarId, avatarColor })
         });
+        if (state.code !== roomCode) return;
         state.data = data;
         renderRoom();
         if (label) toast(label);
@@ -1143,8 +1223,28 @@
       }
     });
   }
-  $("open-portrait").onclick = () => $("portrait").showModal();
-  $("portrait-done").onclick = () => $("portrait").close();
+  const portrait = $("portrait");
+  const nickname = $("portrait-name");
+  $("open-portrait").onclick = () => {
+    nickname.value = $($("entry-join").hidden ? "create-name" : "join-name").value;
+    portrait.showModal();
+  };
+  $("portrait-close").onclick = () => portrait.close();
+  portrait.onclick = e => {
+    if (e.target !== portrait) return;
+    const r = portrait.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) portrait.close();
+  };
+  nickname.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) portrait.close(); };
+  for (const field of [nickname, $("join-name"), $("create-name")]) {
+    field.addEventListener("input", () => {
+      for (const id of ["portrait-name", "join-name", "create-name"]) {
+        if ($(id) !== field) $(id).value = field.value;
+      }
+      updatePortraitLabel();
+    });
+  }
+
   $("btn-rules-modal").addEventListener("click", () => {
     $("rules-modal").classList.remove("hidden");
     document.querySelector(".ito-app").inert = true;
@@ -1366,13 +1466,13 @@
   });
 
   // Init lobby avatar & color picker
+  function updatePortraitLabel() {
+    const av = window.ITO_AVATARS.find(a => a.id === state.avatarId);
+    $("lobby-avatar-label").textContent = nickname.value.trim() || av?.name || "自定义头像";
+  }
   function refreshLobbyAvatarPicker() {
-    const lbl = $("lobby-avatar-label");
-    const curAv = getAvatarList().find(a => a.id === state.avatarId);
-    if (lbl && curAv) {
-      lbl.textContent = curAv.name;
-      $("portrait-art").innerHTML = renderAvatarSvg(curAv.id, "idle", state.avatarColor);
-    }
+    updatePortraitLabel();
+    $("portrait-art").innerHTML = renderAvatarSvg(state.avatarId, "idle", state.avatarColor);
     renderAvatarPicker("lobby-avatar-picker", state.avatarId, state.avatarColor, (av) => {
       state.avatarId = av.id;
       refreshLobbyAvatarPicker();

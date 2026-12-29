@@ -68,7 +68,7 @@ summary:hover{color:var(--red)}
 #portrait{margin:auto;border:2px solid;padding:24px;background:var(--surface);color:inherit;width:min(740px,94vw);max-height:90dvh;overflow:auto}
 #portrait::backdrop,.modal{background:#1916099c}
 #portrait[open]{animation:print-in .2s ease-out}
-#portrait .avatar-picker-grid{grid-template-columns:repeat(8,1fr)}
+#portrait .avatar-picker-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
 .avatar-option{background:transparent;border:1px solid transparent;min-width:0;padding:6px 0}
 .avatar-option:hover{border-color:var(--line-bright)}
 .avatar-option.selected{background:#ffe0cd;border-color:var(--red)}
@@ -270,3 +270,22 @@ summary:hover{color:var(--red)}
 #scrub{padding:0;accent-color:#21705d;margin:6px 0;cursor:pointer}
 .guideBar button{flex:1;padding:8px 2px}
 #playFrame{background:#ffe29b}
+
+#portrait-close{width:40px;height:40px;font-size:26px;background:none;color:var(--ink)}
+#portrait-close:hover{color:var(--red)}
+.portrait-name{display:flex;align-items:center;gap:14px;font-weight:700;margin-bottom:16px}
+.portrait-name input{flex:1;min-width:0;width:0;height:44px;border:1px solid var(--line-bright);background:transparent;padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
+.portrait-name input:focus{outline:2px solid var(--red);outline-offset:1px}
+.avatar-option.upload{border:1px dashed var(--line-bright);color:var(--red);justify-content:center}
+.avatar-option.upload strong{font:400 34px/49px sans-serif}
+.avatar-option.upload:hover{border-color:var(--red)}
+.photo-note{margin:12px 0 0;font-size:12px;color:var(--ink-dim);line-height:1.6}
+.photo-note.error{color:var(--red)}
+.avatar-photo{display:block;width:49px;height:49px;border-radius:50%;object-fit:cover}
+.seat-avatar-wrap img{width:100%;height:100%}
+.podium-avatar img{width:62px;height:62px}
+#waiting-player-list li{display:inline-flex;align-items:center;gap:5px}
+#waiting-player-list :is(svg,img){width:30px;height:30px}
+#lobby-avatar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#open-portrait span:last-child{flex:none}
+.color-picker-row[hidden]{display:none}

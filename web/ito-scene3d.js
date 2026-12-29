@@ -1304,8 +1304,18 @@ function buildChibiGroup(avatarId, colorHex, mood, isMe, showCrown = false, seat
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 256;
-  drawFaceCanvas(canvas, cfg, bodyHex, mood);
+  const photo = avatarId.startsWith("data:image/jpeg;base64,");
   const faceTex = new THREE.CanvasTexture(canvas);
+  if (photo) {
+    const image = new Image();
+    image.onload = () => {
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      faceTex.needsUpdate = true;
+    };
+    image.src = avatarId;
+  } else {
+    drawFaceCanvas(canvas, cfg, bodyHex, mood);
+  }
   faceTex.colorSpace = THREE.SRGBColorSpace;
   const faceGeo = new THREE.SphereGeometry(0.428, 22, 18, -Math.PI * 0.34, Math.PI * 0.68, Math.PI * 0.22, Math.PI * 0.56);
   faceGeo.scale(1.06, 0.94, 0.98);
@@ -1321,7 +1331,7 @@ function buildChibiGroup(avatarId, colorHex, mood, isMe, showCrown = false, seat
   headGroup.add(faceMesh);
 
   // Distinct 3D ears & iconic accessories for all 18 avatars
-  const ear = cfg.ear;
+  const ear = photo ? "none" : cfg.ear;
   if (ear === "point" || ear === "fox") {
     const h = ear === "fox" ? 0.38 : 0.26;
     const cone = new THREE.ConeGeometry(0.14, h, 4);
