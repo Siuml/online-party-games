@@ -2,6 +2,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { fileURLToPath } from "url";
 import path from "path";
+import { drawWerewolfWords } from "./werewolf-words.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,25 +20,6 @@ export function setupWerewolfRoutes(app, deps) {
   // Lazy init tables on first API call
   let tablesReady = false;
   const consumedPhaseKeys = new Map();
-
-  // 内置词库：用于无天使局自动随机抽词，避免参与游戏的房主提前知晓词组
-  const BUILTIN_WORD_BANK = [
-    { wolf: "苹果", civilian: "梨", hint: "水果" },
-    { wolf: "西瓜", civilian: "哈密瓜", hint: "瓜果" },
-    { wolf: "咖啡", civilian: "奶茶", hint: "饮品" },
-    { wolf: "可乐", civilian: "雪碧", hint: "汽水" },
-    { wolf: "火锅", civilian: "烤肉", hint: "聚餐" },
-    { wolf: "饺子", civilian: "包子", hint: "面食" },
-    { wolf: "牛奶", civilian: "豆浆", hint: "早餐饮品" },
-    { wolf: "篮球", civilian: "排球", hint: "球类运动" },
-    { wolf: "吉他", civilian: "尤克里里", hint: "乐器" },
-    { wolf: "电影", civilian: "电视剧", hint: "影视作品" },
-    { wolf: "高铁", civilian: "飞机", hint: "交通工具" },
-    { wolf: "钢笔", civilian: "圆珠笔", hint: "文具" },
-    { wolf: "空调", civilian: "风扇", hint: "家电" },
-    { wolf: "眼镜", civilian: "隐形眼镜", hint: "视力用品" },
-    { wolf: "草莓", civilian: "樱桃", hint: "红色水果" }
-  ];
 
   // 常见繁简字符映射（纯本地零依赖归一化）
   const TRAD_TO_SIMP = {
@@ -310,7 +292,7 @@ export function setupWerewolfRoutes(app, deps) {
       }
 
       // 无天使局：由系统词库随机抽取词语并直接进入讨论阶段，避免参与游戏的房主提前知晓词组
-      const pick = BUILTIN_WORD_BANK[Math.floor(Math.random() * BUILTIN_WORD_BANK.length)];
+      const pick = drawWerewolfWords();
       const wolfWord = room.wolf_count > 0 ? pick.wolf : "";
       const civilianWord = pick.civilian;
       const blankHint = pick.hint;

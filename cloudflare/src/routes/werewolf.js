@@ -66,10 +66,10 @@ function registerRoomControls(app) {
 }
 
 import { shuffled } from "../lib/shuffle.js";
+import { drawWerewolfWords } from "../../../backend/auth-demo/werewolf-words.js";
 // Werewolf Game Routes v2 for Cloudflare Workers + D1
 // Rules authority: docs/code_artifact.md
 import {
-  BUILTIN_WORD_BANK,
   normalizeWord,
   validateRoleConfig,
   generateCode,
@@ -529,15 +529,18 @@ export function registerWerewolfRoutes(app) {
           SELECT json_extract(value, '$.role') FROM json_each(?) WHERE json_extract(value, '$.id') = ww_players.id
         ), alive = 1 WHERE room_id = ? AND EXISTS (SELECT 1 FROM ww_rooms WHERE ${ready})`)
         .bind(JSON.stringify(players.map((p, i) => ({id:p.id, role:shuffledRoles[i]}))), room.id, ...args);
-      const pick = BUILTIN_WORD_BANK[Math.floor(Math.random() * BUILTIN_WORD_BANK.length)];
-      const order = buildSpeakOrderFromPlayers(players.map((p, i) => ({name:p.name, role:shuffledRoles[i]})));
-      const begin = room.angel_count > 0
-        ? db.prepare(`UPDATE ww_rooms SET phase = 'setup', pending_blank_name = '' WHERE ${ready}`).bind(...args)
-        : db.prepare(`UPDATE ww_rooms SET wolf_word = ?, civilian_word = ?, civilian_hint = '', blank_hint = ?,
+      let begin;
+      if (room.angel_count > 0) {
+        begin = db.prepare(`UPDATE ww_rooms SET phase = 'setup', pending_blank_name = '' WHERE ${ready}`).bind(...args);
+      } else {
+        const pick = drawWerewolfWords();
+        const order = buildSpeakOrderFromPlayers(players.map((p, i) => ({name:p.name, role:shuffledRoles[i]})));
+        begin = db.prepare(`UPDATE ww_rooms SET wolf_word = ?, civilian_word = ?, civilian_hint = '', blank_hint = ?,
             pending_blank_name = '', phase = 'discussion', phase_started_at = ?, phase_duration = 180000,
             round_num = 1, speak_order_json = ?, current_speaker = ?, speak_round = 1 WHERE ${ready}`)
           .bind(room.wolf_count > 0 ? pick.wolf : "", pick.civilian, pick.hint, new Date().toISOString(),
             JSON.stringify(order), order[0] || "", ...args);
+      }
       const [, started] = await db.batch([deal, begin]);
       if (!started.meta.changes) return c.json({ ok:false, message:"游戏已开始或成员已变化" }, 409);
       if (room.angel_count > 0) return c.json({ ok: true, phase: "setup", need_words: true, setter: "angel" });
