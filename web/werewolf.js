@@ -21,12 +21,24 @@ function toast(msg, type) {
 function showView(v) { ["home","create","join","room"].forEach(x => { const e = WW("ww-"+x); if (e) e.style.display = x===v ? "block" : "none"; }); S.view = v; }
 
 // ====== Navigation ======
+let previousSeat, suggestedName = "";
+try { previousSeat = JSON.parse(sessionStorage.getItem("ww_last_seat")); } catch {}
+function updateJoinName() {
+  const code = WW("ww-join-code").value.trim().toUpperCase();
+  const field = WW("ww-join-name");
+  if (field.value && field.value !== suggestedName) return;
+  suggestedName = code && previousSeat?.code === code ? previousSeat.name : "";
+  field.value = suggestedName;
+}
+WW("ww-join-name").oninput = () => { suggestedName = ""; };
 WW("ww-btn-create").onclick = () => showView("create");
 WW("ww-btn-join").onclick = () => {
   const qc = WW("ww-quick-code");
   const code = qc ? qc.value.trim().toUpperCase() : "";
   showView("join");
   if (code) WW("ww-join-code").value = code;
+  WW("ww-join-msg").textContent = "";
+  updateJoinName();
   (code ? WW("ww-join-name") : WW("ww-join-code")).focus();
 };
 const quickStartBtn = WW("ww-home-quick-start");
@@ -111,7 +123,7 @@ WW("ww-btn-create-room").onclick = async () => {
 };
 
 // ====== Join Room ======
-WW("ww-join-code").oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); };
+WW("ww-join-code").oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); updateJoinName(); };
 WW("ww-btn-join-room").onclick = async () => {
   const code = WW("ww-join-code").value.trim().toUpperCase();
   const name = WW("ww-join-name").value.trim();
@@ -148,13 +160,20 @@ function enterRoom(code, name, isHost, restoring = false) {
   S.voteKey=null; S.configKey=null; WW("ww-config").open=false;
   lastPhase = null;
   lastNightRound = 0;
+  WW("ww-night-result").style.display="none";
   S.roomData = null;
   WW("ww-room-code-display").textContent = code;
   WW("ww-room-title").textContent = "正在连接…";
   S.roomCode = code; S.myName = name; S.isHost = isHost;
   S.myRole = null; S.myWord = null; S.meData = null; S.votedTarget = null;
   S.nightActed = false; S.nightResultShown = false; S.wordsSubmitted = false;
-  ["ww-join-code","ww-join-name","ww-create-msg","ww-join-msg"].forEach(id => { const e = WW(id); if(e){e.value="";e.textContent="";e.className="ww-msg";} });
+  if (!restoring) {
+    previousSeat = {code, name};
+    try { sessionStorage.setItem("ww_last_seat", JSON.stringify(previousSeat)); } catch {}
+  }
+  suggestedName = "";
+  WW("ww-join-code").value = WW("ww-join-name").value = "";
+  ["ww-create-msg","ww-join-msg"].forEach(id => { const e = WW(id); if(e){e.value="";e.textContent="";e.className="ww-msg";} });
   WW("ww-btn-create-room").disabled = false;
   const profileName = WW("ww-profile-name");
   if (profileName) profileName.textContent = name;
@@ -319,7 +338,7 @@ function renderLobby(room, players, me) {
 }
 
 // ====== Game ======
-let lastPhase = null, lastNightRound = 0;
+let lastPhase = null, lastNightRound = 0, nightDeathsBefore, nightBannerTimer;
 
 function renderGame(room, players, me) {
   const phase = room.phase, round = room.round_num||1;
@@ -336,8 +355,15 @@ function renderGame(room, players, me) {
   updateCountdown(phase, room.phase_remaining||0);
 
   // Phase change detection
-  if (lastPhase==="night" && phase!=="night" && phase!=="finished") showNightResult();
-  if (phase==="night" && round!==lastNightRound) { S.nightResultShown=false; lastNightRound=round; }
+  if (phase==="night" || phase==="endgame") {
+    if (phase!==lastPhase || round!==lastNightRound) {
+      if (phase==="endgame" && lastPhase==="endgame") showNightResult();
+      nightDeathsBefore = new Set(me.dead_players.map(p=>p.name));
+      S.nightResultShown=false;
+      lastNightRound=round;
+      WW("ww-kill-target").value="";
+    }
+  } else if (lastPhase==="night" && phase==="discussion") showNightResult();
   lastPhase = phase;
 
   // Player list - only show roles the server reveals
@@ -405,7 +431,7 @@ function renderGame(room, players, me) {
   WW("ww-result-card").style.display = showResult?"block":"none";
   WW("ww-dead-view-card").style.display = showDeadView?"block":"none";
   renderRoleRows("ww-dead-roles", showDeadView ? me.all_roles : null, roleNames);
-  WW("ww-night-result").style.display = "none";
+
 
   if (showVote) renderVoteTargets(players);
   if (showGuess) {
@@ -572,12 +598,14 @@ WW("ww-btn-kill").onclick = async () => {
 // ====== Night Result ======
 function showNightResult() {
   if (S.nightResultShown) return;
-  const dead = S.meData?.dead_players||[];
+  clearTimeout(nightBannerTimer);
+  WW("ww-night-result").style.display="none";
+  const dead = S.meData.dead_players.filter(p=>!nightDeathsBefore.has(p.name));
   const el = WW("ww-night-deaths"); el.innerHTML = "";
   if (dead.length===0) { toast("黑夜结束，无人死亡","info"); S.nightResultShown=true; return; }
   dead.forEach(p => { const d=document.createElement("div"); d.className="ww-death-item"; d.textContent="💀 "+p.name+" 死亡 ("+(p.role==="wolf"?"🐺狼人":p.role==="blank"?"📋白板":"???")+")"; el.appendChild(d); });
   WW("ww-night-result").style.display="block"; S.nightResultShown=true;
-  setTimeout(() => WW("ww-night-result").style.display="none", 5000);
+  nightBannerTimer = setTimeout(() => WW("ww-night-result").style.display="none", 5000);
 }
 
 // ====== Guess ======
@@ -667,7 +695,7 @@ function renderResult(room, me) {
 for(const id of ["ww-join-code","ww-join-name"]) WW(id).onkeydown=e=>{
   if(e.key!=="Enter"||e.isComposing||e.repeat)return;
   e.preventDefault();
-  if(id==="ww-join-code"&&!WW("ww-join-name").value.trim())WW("ww-join-name").focus();
+  if(id==="ww-join-code"&&(suggestedName || !WW("ww-join-name").value.trim()))WW("ww-join-name").focus();
   else WW("ww-btn-join-room").click();
 };
 ["ww-word-wolf","ww-word-civilian","ww-word-blank"].forEach((id,i) => {
