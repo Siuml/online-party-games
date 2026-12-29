@@ -1,0 +1,5 @@
+2026-12-29T16:14:59.518Z | P1-ID-TURNS | 修改 cloudflare/src/routes/identity.js，服务端顺序、限次、超时、私有错牌、问答归属和并发校验。 | 待本地验证，未提交。
+2026-12-29T16:18:03.027Z | P1-ID-TURNS | 修改 web/identity.js、identity.html、identity.css，设置猜错次数、行动栏、问答记录分类、倒计时及规则。 | 待本地验证，未提交。
+2026-12-29T16:20:20.768Z | P1-ID-TURNS | 修改 cloudflare/scripts/test-identity.mjs，改为回合、重复请求、限次、退出和时钟回归测试。 | 待本地验证，未提交。
+2026-12-29T16:22:39.530Z | P1-ID-TURNS | 修改 web/identity.js、web/identity-demo.js 和 cloudflare/scripts/test-identity.mjs，结算可查看记录、演示文字适配新版、补测次数用尽后答题。 | 待本地验证，未提交。
+2026-12-30T00:24:45.7053602+08:00 | P1-ID-TURNS | 本地独立 D1：test-identity.mjs 2～8人通过；超时边界、同一问题并发回答、重进与退出、次数选项、耗尽后答题和计分均通过。双浏览器 390×844 验证改上限、问答筛选、自动跳过、错牌翻下、再次直接猜、结算和复盘。Node 语法和 git diff --check 通过。临时脚本和截图在 cloudflare/output/playwright/ 下。未测试（Not Tested）：实体手机、生产环境；定格演示沿用旧截图，只调整讲解。未提交。

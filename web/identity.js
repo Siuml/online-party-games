@@ -51,16 +51,38 @@ window.addEventListener('offline',()=>{
 });
 document.addEventListener('visibilitychange',refreshRoom);
 $('closeHistory').onclick=()=>$('historyBox').close();
+let clockOffset=0;
 function historyRows(items){
   return items.map(item=>{
-    const answer=item.match(/ 答：(是|否|不确定)$/);
-    if(!answer)return '<div class="event">'+esc(item)+'</div>';
-    const body=item.slice(0,answer.index),split=body.lastIndexOf(' · ');
-    if(split<0)return '<div>'+esc(item)+'</div>';
-    const who=body.slice(split+3),q=body.slice(0,split);
-    return `<div class="entry"><div>${esc(q)}</div><span>${esc(who)} 回答</span> <strong data-answer="${answer[1]}">${answer[1]}</strong></div>`;
-  }).join('')||'<p>还没有记录，试试问「我会飞吗？」</p>';
+    if(typeof item==='string')return '<div class="event">'+esc(item)+'</div>';
+    return `<div class="entry"><div>第 ${item.cycle} 圈 · ${esc(item.name)}：${esc(item.q)}</div>
+      <span>${item.by?esc(item.by)+' 回答':''}</span> <strong data-answer="${item.a}">${item.a}</strong></div>`;
+  }).join('')||'<p>还没有符合条件的记录。</p>';
 }
+function showLog(){
+  const filter=$('logFilter').value;
+  const items=state.log.filter(item=>!filter||item[filter]===state.id);
+  $('fullLog').innerHTML=historyRows(items);
+}
+$('logFilter').onchange=showLog;
+function seconds(){
+  return Math.max(0,Math.ceil((state.deadline-Date.now()-clockOffset)/1000));
+}
+function tick(){
+  if(state?.phase!=='play'||!$('seconds'))return;
+  const left=seconds();
+  $('seconds').textContent=left+' 秒';
+  $('seconds').classList.toggle('urgent',left<=8);
+  if(!left){
+    document.querySelectorAll('#guess,#ask button,[data-person]').forEach(b=>b.disabled=true);
+    if(choosing){choosing=false;deck()}
+    if(!document.hidden&&!busy&&!syncing && tick.rev!==state.rev){
+      tick.rev=state.rev;
+      send('sync');
+    }
+  }
+}
+setInterval(tick,250);
 async function send(action,extra={},manual=false){
   const sync=action==='sync';
   if(busy){if(!sync)toast('正在提交，请稍候');return}
@@ -99,7 +121,9 @@ async function send(action,extra={},manual=false){
       return toast(data.error);
     }
     if(action==='leave') return exit();
-    if(data.rev===state?.rev) return;
+    clockOffset=data.serverTime-Date.now();
+    if(data.rev===state?.rev)return;
+    if(data.deadline!==state?.deadline||data.turn!==state?.turn)choosing=false;
     if(data.round!==state?.round){
       choosing=false;
       down=new Set(JSON.parse(sessionStorage.getItem(data.id+':'+data.round)||'[]'));
@@ -112,6 +136,8 @@ async function send(action,extra={},manual=false){
       try{localStorage.lastIdentityDeck=JSON.stringify(data.deck)}
       catch{toast('已应用，浏览器空间不足，无法保存到本机')}
     }
+    const me=data.players.find(x=>x.id===data.id);
+    if(data.phase==='play')for(const wrong of me.wrong)down.add(wrong);
     state=data;
     sessionStorage.setItem('identity:'+data.code,data.token);
     history.replaceState(null,'','?room='+data.code);
@@ -144,19 +170,19 @@ setInterval(()=>{if(state&&!document.hidden)send('sync')},1800);
 function seat(x,i,me,live){
   const mine=x===me;
   const badge=mine?'我':i===0?'房主':'';
-  return `<article class="${mine?'mine':''}">
+  return `<article class="${(mine?'mine ':'')+(live&&x.id===state.turn?'activeSeat':'')}">
     <span class="portrait">${live?art(x.card):stickers.bread}</span>
     <div class="person"><span>${esc(x.name)}${badge?`<small>${badge}</small>`:''}</span>
     <b>${live?esc(cards[x.card]?.name||'我的身份'):i===0?'房主':'已入座'}</b></div>
-    <span class="score">${x.rank&&live?'第 '+x.rank+' 名 · ':''}${x.score} 分</span>
+    <span class="score">${live&&x.out?'出局 · ':x.rank&&live?'第 '+x.rank+' 名 · ':''}${x.score} 分</span>
   </article>`;
 }
 function results(standings,round){
-  return `<div class="results"><h2>${stickers.prize} 第 ${round} 轮结算</h2>
+  return `<div class="results"><h2>${stickers.prize} 第 ${round} 局结算</h2>
     ${standings.map(x=>`<div class="rankline" data-rank="${x.rank||0}">
       <strong>${x.rank?'#'+x.rank:'—'}</strong>
       <div>${art(x.card)}<span>${esc(x.name)}<b>${esc(cards[x.card]?.name||'')}</b></span></div>
-      <em>${x.rank?'+'+x.points:'未猜对'}</em><span>总计 ${x.score} 分</span>
+      <em>${x.rank?'+'+x.points:x.out?'次数用完 · 0 分':'未猜对'}</em><span>总计 ${x.score} 分</span>
     </div>`).join('')}</div>`;
 }
 function waiting(players,host,me,standings,title){
@@ -174,22 +200,37 @@ function waiting(players,host,me,standings,title){
           ${!preset?'<option value="" disabled selected>'+title+'</option>':''}
           ${packOptions()}
         </select>
+        <label class="limitRow" for="limit">每人每局可猜错
+          <select id="limit">${[2,3,5,0].map(n=>'<option value="'+n+'" '+(state.limit===n?'selected':'')+'>'+(n?n+' 次':'不限')+'</option>').join('')}</select>
+        </label>
       </div>
       <p>${players.length<2?'再邀请 1 位朋友就可以开始啦':players.length+' 人已到齐，随时可以发牌'}</p>
-      <button class="primary" id="start" ${players.length<2?'disabled':''}>${state.round?'再来一轮':'开始游戏'}</button>`:'<h2>'+title+'</h2><p>等待房主发牌…</p>'}
+      <button class="primary" id="start" ${players.length<2?'disabled':''}>${state.round?'再来一局':'开始游戏'}</button>`:'<h2>'+title+'</h2><p>每人可猜错 '+(state.limit?state.limit+' 次':'不限')+' · 等待房主发牌…</p>'}
+      ${over?'<button id="historyBtn">本局问答记录</button>':''}
     </div></div>`;
 }
 function playTable(me,host,players,round,log){
-  const pending=players.filter(x=>x!==me&&x.question);
-  return `<div class="players" style="--seats:${players.length}">${players.map((x,i)=>seat(x,i,me,true)).join('')}</div>
+  const ordered=state.order.map(id=>players.find(x=>x.id===id)).filter(Boolean);
+  const active=ordered.find(x=>x.id===state.turn);
+  const index=ordered.indexOf(active);
+  const next=ordered.slice(index+1).concat(ordered.slice(0,index+1)).find(x=>!x.rank&&!x.out);
+  const canMove=active===me&&!active.question;
+  const label=x=>x===me?'你':esc(x.name);
+  const pending=active!==me&&active.question?[active]:[];
+  const left=state.limit?Math.max(0,state.limit-me.misses)+' 次':'不限';
+  return `<div class="turnBar" role="status">
+      <b>第 ${state.cycle} 圈 · ${active.question?'等待回答':canMove?'轮到你了':label(active)+' 行动'}</b>
+      <span>下一位：${label(next)}</span>
+      <strong id="seconds">${seconds()} 秒</strong>
+    </div>
+    <div class="players" style="--seats:${players.length}">${ordered.map(x=>seat(x,players.indexOf(x),me,true)).join('')}</div>
     <div class="board">
-    <div class="sheet box">${me.rank?`<div class="solved">${stickers.prize}<h2>第 ${me.rank} 名 · +${me.points} 分</h2><p>猜对啦！你还可以继续回答朋友的问题。</p></div>`:`
+    <div class="sheet box">${me.out?'<div class="solved"><h2>猜错次数已用完 · 0 分</h2><p>你还可以继续回答朋友的问题。</p></div>':me.rank?`<div class="solved">${stickers.prize}<h2>第 ${me.rank} 名 · +${me.points} 分</h2><p>猜对啦！你还可以继续回答朋友的问题。</p></div>`:`
       <div class="tools"><b id="left"></b><button id="reset">重置</button>
-      <button id="guess" class="primary" ${me.lock||me.question?'disabled':''}>猜身份</button></div>
+      <span class="chances">可猜错 ${left}</span><button id="guess" class="primary" ${canMove?'':'disabled'}>猜身份</button></div>
       <div class="deck" id="deck"></div>`}</div>
     <aside class="sheet"><div class="tools"><b>是非问答</b><button id="historyBtn">问答记录 (${log.length}) ↗</button></div>
-    ${me.lock?'<p class="notice">猜错啦！再获得一次明确回答才能猜。</p>':''}
-    ${me.rank?'':me.question?`<p class="notice">等待回答：${esc(me.question)}</p>`:`<form class="row" id="ask"><input id="question" aria-label="输入是非题" placeholder="我会飞吗？" required maxlength="60"><button>提问</button></form>`}
+    ${me.question?`<p class="notice">等待回答：${esc(me.question)}</p>`:canMove?`<form class="row" id="ask"><input id="question" aria-label="输入是非题" placeholder="提问或猜身份，二选一" required maxlength="60"><button>提问</button></form>`:''}
     <div class="pending">${pending.map(x=>`<div class="reply"><b>${esc(x.name)} · ${esc(cards[x.card].name)}</b><p>${esc(x.question)}</p>
     <div class="row">${['是','否','不确定'].map(a=>`<button data-person="${x.id}">${a}</button>`).join('')}</div></div>`).join('')}</div>
     <div id="recentLog">${log.length?historyRows(log):`<div class="quiet">${stickers.mystery}<strong>还没有问答</strong>试着从外形、习惯或用途问起</div>`}</div>
@@ -207,10 +248,10 @@ function render(clear=false){
   document.body.classList.toggle('playing',live);
   const prevLog=$('recentLog')?.scrollTop||0;
   const oldRound=$('historyTitle').dataset.round;
-  if(!live||oldRound!==String(round))$('historyBox').close();
+  if(phase==='lobby'||oldRound!==String(round))$('historyBox').close();
   $('historyTitle').dataset.round=round;
-  $('historyTitle').textContent='第 '+round+' 轮 · 问答记录';
-  $('fullLog').innerHTML=historyRows(log);
+  $('historyTitle').textContent='第 '+round+' 局 · 问答记录';
+  showLog();
   const draft=clear?'':$('question')?.value||'';
   const typing=$('question')===document.activeElement;
   $('home').hidden=true;
@@ -218,7 +259,7 @@ function render(clear=false){
   $('game').innerHTML=`
     <div class="roomStrip">
       <div class="brand">${stickers.bread}<strong>贴贴猜猜</strong></div>
-      <b class="round">${live?'第 '+round+' 轮':phase==='over'?'本轮结束':'等待入座'}</b>
+      <b class="round">${live?'第 '+round+' 局':phase==='over'?'本局结束':'等待入座'}</b>
       <span class="code">房间 <b>${code}</b></span>
       <button id="invite">邀请好友</button><button id="leave">离开</button>
     </div>
@@ -229,6 +270,12 @@ function render(clear=false){
   };
   $('leave').onclick=()=>{if(confirm('离开后将失去当前积分，确定离开？'))send('leave')};
   if($('start'))$('start').onclick=()=>send('start');
+  if($('limit'))$('limit').onchange=async e=>{
+    const select=e.target;
+    select.disabled=true;
+    await send('limit',{limit:Number(select.value)});
+    if(select.isConnected){select.value=String(state.limit);select.disabled=false}
+  };
   if($('edit'))$('edit').onclick=openEditor;
   if($('pack'))$('pack').onchange=async e=>{
     const select=e.target, next=presets[select.value];
@@ -243,9 +290,9 @@ function render(clear=false){
       $('start').disabled=state.players.length<2;
     }
   };
-  if($('end'))$('end').onclick=()=>{if(confirm('提前结束本轮？未猜对的玩家本轮得 0 分。'))send('end')};
+  if($('end'))$('end').onclick=()=>{if(confirm('提前结束本局？未猜对的玩家本局得 0 分。'))send('end')};
+  if($('historyBtn'))$('historyBtn').onclick=()=>$('historyBox').showModal();
   if(!live)return;
-  $('historyBtn').onclick=()=>$('historyBox').showModal();
   $('recentLog').scrollTop=prevLog;
   if($('ask')){
     $('question').value=draft;
@@ -253,9 +300,10 @@ function render(clear=false){
     $('ask').onsubmit=e=>{e.preventDefault();send('ask',{q:$('question').value})};
   }
   document.querySelectorAll('[data-person]').forEach(btn=>btn.onclick=()=>send('answer',{id:btn.dataset.person,a:btn.textContent}));
-  if(me.rank)return;
+  tick();
+  if(me.rank||me.out)return;
   $('guess').onclick=()=>{choosing=!choosing;deck()};
-  $('reset').onclick=()=>{down.clear();deck()};
+  $('reset').onclick=()=>{down=new Set(me.wrong);deck()};
   deck();
 }
 function deck(){
@@ -268,6 +316,7 @@ function deck(){
   }).join('');
   [...$('deck').children].forEach((el,card)=>el.onclick=()=>{
     if(choosing){
+      if(!seconds())return refreshRoom();
       if(confirm('确认你是「'+cards[card].name+'」？'))send('guess',{card});
     }else{
       if(down.has(card))down.delete(card);else down.add(card);

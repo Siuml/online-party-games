@@ -293,3 +293,23 @@ aside .tools b{font-size:19px}
  #connection:not([hidden])~#help{font-size:12px;padding:6px 4px}
  header{gap:4px;flex-wrap:wrap}
 }
+
+/* Turn order, clock and history */
+.picker .limitRow,.turnBar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.picker .limitRow{margin:16px 0 0;font-size:15px}
+.limitRow select{width:40%;padding:7px}
+.turnBar{margin:8px 0 14px;padding:8px 12px;border-radius:15px;background:#205c52;color:white;flex-wrap:wrap}
+.turnBar b{overflow-wrap:anywhere}
+.turnBar span{margin-left:auto;font-size:14px}
+#seconds{background:#fff3c4;color:#56371e;border-radius:12px;padding:2px 10px;font-variant-numeric:tabular-nums}
+#seconds.urgent{background:#ffcdc4;color:#902f20}
+.playing .players .activeSeat{outline:3px solid #197368;outline-offset:1px}
+.chances{font-size:13px;color:#795229;margin-left:auto}
+#logFilter{font:inherit;color:inherit;border:1px solid #765e4d;border-radius:12px;background:#fff6df;width:100%;padding:8px;margin-top:12px}
+#historyBox #fullLog{max-height:56dvh}
+@media(max-width:600px){
+ .turnBar{font-size:13px;gap:5px;padding:7px;margin:6px 0 10px}
+ .turnBar span,.chances{font-size:12px}
+ .playing .players .activeSeat{outline-width:2px}
+ #left span{display:none}
+}

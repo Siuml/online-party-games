@@ -2,7 +2,7 @@
 <html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>贴贴猜猜 · 小小的面包</title>
-<link rel="stylesheet" href="identity.css?v=7">
+<link rel="stylesheet" href="identity.css?v=8">
 <header><a href="/#games">‹　游戏大厅</a><button hidden id="connection" aria-live="polite" title="点击重新同步"></button><button id="help">玩法说明</button></header>
 <main>
 <section id="home">
@@ -48,10 +48,11 @@
     <p class="goal">大家都看得到你的牌，只有你看不到。越早猜中，得分越高。</p>
     <ol>
       <li><b>发牌</b>　2～8 人入座，房主开局。房主可选 17 套主题牌组（每套 24 张），点「编辑当前牌组」可修改牌名或配图，保留 8～24 张。每人一张，互不重复。</li>
-      <li><b>问朋友</b>　不用轮流。问一个是非题，比如「我会飞吗？」其他玩家按你的牌回答「是」「否」或「不确定」。等这题答完，再提问或猜牌。</li>
-      <li><b>翻牌排除</b>　先点掉朋友的牌，再根据回答排除候选。再点一次就能恢复，只有你看得到这些标记。</li>
-      <li><b>猜身份</b>　点「猜身份」再选牌确认。猜错要重新提问，收到「是」或「否」才能再猜。猜中仍能帮朋友答题。</li>
-      <li><b>结算</b>　首名得开局人数对应的分数，之后每名少 1 分。全员猜中自动结算；有人猜中后房主可提前结算，未猜中得 0 分。总分跨轮累计。</li>
+      <li><b>轮流行动</b>　每局随机排好顺序，按座位从左到右循环。轮到你时，45 秒内提问或猜身份，二选一。超时跳过。</li>
+      <li><b>提问</b>　问一个是非题，其他玩家有 20 秒回答。以第一条「是」「否」或「不确定」为准，无人回答也换下一位。点「问答记录」可筛选自己的提问或回答。</li>
+      <li><b>翻牌排除</b>　随时点牌排除，再点恢复。标记仅自己可见，猜错的牌自动排除。</li>
+      <li><b>猜身份</b>　点「猜身份」再选牌。无论对错都结束本回合，下次可继续猜。房主可选猜错 2 次、3 次（默认）、5 次或不限。达到上限本局得 0 分。猜中或用完次数后跳过行动，仍可答题。</li>
+      <li><b>结算</b>　首名得开局人数对应的分数，之后每名少 1 分。无人可行动时自动结算；有人猜中后房主可提前结算，未猜中得 0 分。总分跨局累计。</li>
     </ol>
 
   </section>
@@ -79,7 +80,8 @@
 </dialog>
 <dialog id="historyBox" aria-labelledby="historyTitle">
 <div class="tools"><h2 id="historyTitle">问答记录</h2><button id="closeHistory">关闭</button></div>
+<select id="logFilter" aria-label="筛选问答记录"><option value="">全部记录</option><option value="asker">我的提问</option><option value="responder">我的回答</option></select>
 <div id="fullLog"></div>
 </dialog>
 <div role="status" id="toast" hidden></div>
-<script src="identity-art.js?v=1"></script><script src="identity-packs.js?v=1"></script><script src="identity.js?v=6"></script><script src="game-replay.js?v=3"></script><script src="identity-demo.js?v=2"></script></html>
+<script src="identity-art.js?v=1"></script><script src="identity-packs.js?v=1"></script><script src="identity.js?v=8"></script><script src="game-replay.js?v=3"></script><script src="identity-demo.js?v=3"></script></html>
