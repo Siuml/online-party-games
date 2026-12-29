@@ -1,3 +1,4 @@
+import { materials, scoreSolo } from "../lib/ito-solo.js";
 import { shuffled } from "../lib/shuffle.js";
 // Ito Anime Online (命悬一线 · 二次元线) API routes for Cloudflare Workers + D1
 import {
@@ -49,7 +50,7 @@ async function transitionFromSubmitting(db, room) {
   await db.prepare(
     `UPDATE ito_rooms SET phase = ?, order_json = ?, phase_started_at = ?, phase_duration = ?
      WHERE id = ? AND phase = 'submitting' AND round_num = ?`
-  ).bind(nextPhase, JSON.stringify(ids), new Date().toISOString(), actionDuration, room.id, room.round_num).run();
+  ).bind(nextPhase, JSON.stringify(room.mode === "solo" ? { base: ids, entries: {} } : ids), new Date().toISOString(), actionDuration, room.id, room.round_num).run();
 }
 
 async function maybeAutoAdvance(db, room) {
@@ -129,7 +130,10 @@ async function buildRoomState(db, room, viewerName) {
   const cards = sanitizeCardsForViewer(rawCards, room.phase, viewerName);
 
   // Normalize order array to contain every current round card ID exactly once
-  const storedOrder = parseJson(room.order_json, []);
+  const orders = parseJson(room.order_json, []);
+  const mine = rawCards.find(c => c.player_name === viewerName);
+  const personal = orders.entries?.[mine?.id];
+  const storedOrder = Array.isArray(orders) ? orders : personal?.ids ?? orders.base;
   const validIds = new Set(rawCards.map(c => c.id));
   const orderIds = storedOrder.filter(id => validIds.has(id));
   for (const c of rawCards) {
@@ -169,6 +173,8 @@ async function buildRoomState(db, room, viewerName) {
         highHint: room.theme_high_hint
       } : null,
       order_ids: orderIds,
+      order_locked: !!personal?.locked,
+      locked_count: room.mode === "solo" ? Object.values(orders.entries || {}).filter(e => e.locked).length : 0,
       phase_started_at: room.phase_started_at,
       phase_duration: durationSec,
       remaining_sec: remainingSec,
@@ -206,7 +212,8 @@ async function startNextRound(db, room, customTheme = null) {
       }
     : pickRandomTheme(excludeIds, room.theme_pack || "anime");
 
-  const nextRound = Number(room.round_num) + 1;
+  const restart = room.phase === "finished";
+  const nextRound = restart ? 1 : Number(room.round_num) + 1;
   const numbers = room.mode === "pair" ? drawPairNumbers(players.length) : drawUniqueNumbers(players.length);
   const nowIso = new Date().toISOString();
   const submitDuration = clampDuration(room.submit_duration, 90, 15, 300);
@@ -215,11 +222,14 @@ async function startNextRound(db, room, customTheme = null) {
     db.prepare(
       `UPDATE ito_rooms
        SET round_num = ?, phase = 'submitting',
+           mode = ?, scoring = ?, max_rounds = ?, submit_duration = ?, action_duration = ?,
+           use_deviation_rank = ?, use_guess_bonus = ?, theme_pack = ?, lives = ?,
            theme_id = ?, theme_category = ?, theme_text = ?, theme_low_hint = ?, theme_high_hint = ?,
            order_json = '[]', last_summary_json = '',
            phase_started_at = ?, phase_duration = ?
        WHERE id = ? AND round_num = ? AND phase = ? AND (SELECT COUNT(*) FROM ito_players WHERE room_id = ?) = ?`
-    ).bind(nextRound, picked.id, picked.category, picked.text, picked.lowHint, picked.highHint, nowIso, submitDuration, room.id, room.round_num, room.phase, room.id, players.length)
+    ).bind(nextRound, room.mode, room.scoring, room.max_rounds, submitDuration, room.action_duration,
+      room.use_deviation_rank, room.use_guess_bonus, room.theme_pack, restart ? 3 : room.lives, picked.id, picked.category, picked.text, picked.lowHint, picked.highHint, nowIso, submitDuration, room.id, room.round_num, room.phase, room.id, players.length)
   ];
 
   for (let i = 0; i < players.length; i++) {
@@ -231,6 +241,15 @@ async function startNextRound(db, room, customTheme = null) {
     );
   }
 
+  // Reset and deal in one transaction. A second restart can't erase the new hand.
+  if (restart) {
+    const guard = " WHERE room_id = ? AND EXISTS (SELECT 1 FROM ito_rooms WHERE id = ? AND phase = 'finished' AND round_num = ?)";
+    const reset = [
+      "UPDATE ito_players SET score = 0, total_deviation = 0, guess_bonus_score = 0",
+      "DELETE FROM ito_cards", "DELETE FROM ito_pairs", "DELETE FROM ito_round_results"
+    ];
+    stmts.unshift(...reset.map(sql => db.prepare(sql + guard).bind(room.id, room.id, room.round_num)));
+  }
   await db.batch(stmts);
   return { ok: true };
 }
@@ -247,6 +266,23 @@ async function finalizeReveal(db, room) {
   let summary;
   let newLives = room.lives;
 
+  if (room.mode === "solo") {
+    const result = scoreSolo(cards, JSON.parse(room.order_json));
+    const json = JSON.stringify(result);
+    const guard = "id = ? AND round_num = ? AND phase = 'ordering' AND order_json = ?";
+    const args = [room.id, room.round_num, room.order_json];
+    // The same order snapshot gates scores, history and phase in one D1 batch.
+    await db.batch([
+      ...result.results.map(r => db.prepare(`UPDATE ito_players SET score = score + ?
+        WHERE room_id = ? AND name = ? AND EXISTS (SELECT 1 FROM ito_rooms WHERE ${guard})`)
+        .bind(r.points, room.id, r.name, ...args)),
+      db.prepare(`INSERT INTO ito_round_results (room_id, round_num, theme_text, summary_json)
+        SELECT id, round_num, theme_text, ? FROM ito_rooms WHERE ${guard}`).bind(json, ...args),
+      db.prepare(`UPDATE ito_rooms SET phase='reveal', last_summary_json=?, phase_started_at=?, phase_duration=0
+        WHERE ${guard}`).bind(json, new Date().toISOString(), ...args)
+    ]);
+    return result;
+  }
   if (room.mode === "pair") {
     summary = evaluatePairs(cards, acceptedPairs);
     for (const [playerName, pts] of Object.entries(summary.score_by_player)) {
@@ -326,6 +362,12 @@ async function finalizeReveal(db, room) {
 }
 
 export function registerItoRoutes(app) {
+  app.get("/api/ito/materials", c => {
+    const pack = normalizePack(c.req.query("pack"));
+    const topic = c.req.query("topic");
+    return c.json({ items: materials(pack, topic) });
+  });
+
   app.get("/api/ito/themes", (c) => {
     const pack = normalizePack(c.req.query("pack") || "anime");
     return c.json({ ok: true, packs: ITO_THEME_PACKS, themes: getThemesByPack(pack) });
@@ -339,7 +381,7 @@ export function registerItoRoutes(app) {
       if (!hostName) return c.json({ ok: false, message: "请输入你的昵称" }, 400);
 
       const roomName = String(body.roomName || "").trim().slice(0, 30) || `${hostName} 的二次元一线`;
-      const mode = body.mode === "pair" ? "pair" : "coop";
+      const mode = ["pair", "solo"].includes(body.mode) ? body.mode : "coop";
       const scoring = body.scoring === "classic" ? "classic" : "party";
       const maxRounds = Math.min(Math.max(Number(body.maxRounds) || 3, 1), 10);
       const submitDuration = clampDuration(body.submitDuration, 90, 15, 300);
@@ -384,7 +426,8 @@ export function registerItoRoutes(app) {
       if (!room) return c.json({ ok: false, message: "房间不存在，请检查 6 位房间号" }, 404);
 
       const body = await c.req.json().catch(() => ({}));
-      const name = String(body.name || "").trim().slice(0, 20);
+      const name = String(body.name || "").trim();
+      if (name.length > 20) return c.json({ ok: false, message: "昵称不能超过 20 字" }, 400);
       if (!name) return c.json({ ok: false, message: "请输入你的昵称" }, 400);
 
       const avatarId = normalizeAvatar(body.avatarId);
@@ -402,9 +445,6 @@ export function registerItoRoutes(app) {
         if (!added.meta.changes && !await db.prepare("SELECT id FROM ito_players WHERE room_id = ? AND name = ?").bind(room.id, name).first()) {
           return c.json({ ok: false, message: "房间已满或已开局" }, 409);
         }
-      } else if (body.avatarId !== undefined || body.avatarColor !== undefined) {
-        await db.prepare("UPDATE ito_players SET avatar_id = ?, avatar_color = ? WHERE id = ?")
-          .bind(avatarId, avatarColor, existing.id).run();
       }
 
       return c.json(await buildRoomState(db, room, name));
@@ -446,8 +486,11 @@ export function registerItoRoutes(app) {
       const db = c.env.DB;
       let room = await getRoomByCode(db, c.req.param("code"));
       if (!room) return c.json({ ok: false, message: "房间不存在" }, 404);
-      room = await maybeAutoAdvance(db, room);
       const viewerName = String(c.req.query("name") || "").trim();
+      if (viewerName && !await db.prepare("SELECT 1 FROM ito_players WHERE room_id = ? AND name = ?").bind(room.id, viewerName).first()) {
+        return c.json({ ok: false, message: "席位不存在" }, 404);
+      }
+      room = await maybeAutoAdvance(db, room);
       return c.json(await buildRoomState(db, room, viewerName));
     } catch (e) {
       console.error(JSON.stringify({ event: "ito_state_error", error: e.message }));
@@ -467,7 +510,7 @@ export function registerItoRoutes(app) {
 
       // Update room settings when starting from waiting/finished
       if (room.phase === "waiting" || room.phase === "finished") {
-        const mode = body.mode === "pair" ? "pair" : (body.mode === "coop" ? "coop" : room.mode);
+        const mode = ["pair", "coop", "solo"].includes(body.mode) ? body.mode : room.mode;
         const scoring = body.scoring === "classic" ? "classic" : (body.scoring === "party" ? "party" : room.scoring);
         const maxRounds = body.maxRounds ? Math.min(Math.max(Number(body.maxRounds) || 3, 1), 10) : room.max_rounds;
         const submitDuration = body.submitDuration !== undefined
@@ -486,24 +529,13 @@ export function registerItoRoutes(app) {
           ? normalizePack(body.themePack)
           : normalizePack(room.theme_pack);
 
-        if (room.phase === "finished") {
-          await db.batch([
-            db.prepare("UPDATE ito_rooms SET mode = ?, scoring = ?, max_rounds = ?, submit_duration = ?, action_duration = ?, use_deviation_rank = ?, use_guess_bonus = ?, theme_pack = ?, round_num = 0, lives = 3, phase = 'waiting' WHERE id = ?")
-              .bind(mode, scoring, maxRounds, submitDuration, actionDuration, useDeviationRank, useGuessBonus, themePack, room.id),
-            db.prepare("UPDATE ito_players SET score = 0, total_deviation = 0, guess_bonus_score = 0 WHERE room_id = ?").bind(room.id),
-            db.prepare("DELETE FROM ito_cards WHERE room_id = ?").bind(room.id),
-            db.prepare("DELETE FROM ito_pairs WHERE room_id = ?").bind(room.id),
-            db.prepare("DELETE FROM ito_round_results WHERE room_id = ?").bind(room.id)
-          ]);
-        } else {
-          await db.prepare("UPDATE ito_rooms SET mode = ?, scoring = ?, max_rounds = ?, submit_duration = ?, action_duration = ?, use_deviation_rank = ?, use_guess_bonus = ?, theme_pack = ? WHERE id = ?")
-            .bind(mode, scoring, maxRounds, submitDuration, actionDuration, useDeviationRank, useGuessBonus, themePack, room.id).run();
-        }
+        Object.assign(room, { mode, scoring, max_rounds: maxRounds, submit_duration: submitDuration,
+          action_duration: actionDuration, use_deviation_rank: useDeviationRank, use_guess_bonus: useGuessBonus, theme_pack: themePack });
+      } else {
+        return c.json(await buildRoomState(db, room, actor));
       }
 
-      const freshRoom = await db.prepare("SELECT * FROM ito_rooms WHERE id = ?").bind(room.id).first();
-      if (freshRoom.phase !== "waiting") return c.json(await buildRoomState(db, freshRoom, actor));
-      const res = await startNextRound(db, freshRoom, body.customTheme || null);
+      const res = await startNextRound(db, room, body.customTheme || null);
       if (res.error) return c.json({ ok: false, message: res.error }, 400);
 
       const updated = await db.prepare("SELECT * FROM ito_rooms WHERE id = ?").bind(room.id).first();
@@ -524,8 +556,11 @@ export function registerItoRoutes(app) {
       const body = await c.req.json().catch(() => ({}));
       const name = String(body.name || "").trim();
       const animeCharId = body.animeCharId;
-      if (!Number.isSafeInteger(animeCharId) || animeCharId <= 0 || animeCharId >= 9000000) {
-        return c.json({ ok: false, message: "请从内置角色库选择一个角色" }, 400);
+      const word = room.theme_pack !== "anime"
+        ? materials(room.theme_pack, room.theme_id).find(item => item.id === animeCharId) : null;
+      if (room.theme_pack !== "anime" ? !word :
+          !Number.isSafeInteger(animeCharId) || animeCharId <= 0 || animeCharId >= 9000000) {
+        return c.json({ ok: false, message: "请选择本题素材库中的一张卡" }, 400);
       }
 
       const card = await db.prepare(
@@ -537,7 +572,10 @@ export function registerItoRoutes(app) {
       let charName = "";
       let charImage = "";
       let animeTitle = "";
-      if (animeCharId) {
+      if (word) {
+        charName = word.name;
+        animeTitle = word.anime;
+      } else {
         const ch = await db.prepare(
           "SELECT id, name, name_cn, name_jp, image, COALESCE(NULLIF(anime_en, ''), anime) as anime FROM anime_characters WHERE id = ? AND COALESCE(source, '') != 'user-added'"
         ).bind(animeCharId).first();
@@ -594,6 +632,28 @@ export function registerItoRoutes(app) {
       const validIds = new Set((cardsRes.results || []).map(r => r.id));
       if (incoming.length !== validIds.size || new Set(incoming).size !== validIds.size || incoming.some(id => !validIds.has(id))) {
         return c.json({ ok: false, message: "手牌已变化，请重新排序" }, 409);
+      }
+      if (room.mode === "solo") {
+        const card = await db.prepare("SELECT id FROM ito_cards WHERE room_id=? AND round_num=? AND player_name=?")
+          .bind(room.id, room.round_num, name).first();
+        if (!card) return c.json({ok:false, message:"未找到座位"},403);
+        const path = `$.entries."${card.id}"`;
+        const entry = JSON.stringify({ ids: incoming, locked: body.lock === true });
+        // Update one player's branch only, even when several players lock at once.
+        const write = await db.prepare(`UPDATE ito_rooms SET order_json=json_set(order_json, ?, json(?))
+          WHERE id=? AND phase='ordering' AND round_num=? AND mode='solo'
+          AND COALESCE(json_extract(order_json, ?),0)=0
+          AND COALESCE(json_extract(order_json, ?),json_extract(order_json,'$.base'))=?
+          AND julianday('now') < julianday(phase_started_at) + phase_duration / 86400.0`)
+          .bind(path,entry,room.id,room.round_num,path+".locked",path+".ids",JSON.stringify(body.expectedOrder ?? null)).run();
+        if (!write.meta.changes) return c.json({ok:false,message:"牌序已更新、已锁定或时间已到"},409);
+        let latest = await getRoomByCode(db, room.code);
+        if (latest.phase === "ordering" && latest.mode === "solo" &&
+            Object.values(JSON.parse(latest.order_json).entries).filter(e => e.locked).length === validIds.size) {
+          await finalizeReveal(db, latest);
+          latest = await getRoomByCode(db, room.code);
+        }
+        return c.json(await buildRoomState(db, latest, name));
       }
       const saved = await db.prepare(
         `UPDATE ito_rooms SET order_json = ? WHERE id = ? AND phase = 'ordering' AND round_num = ? AND order_json = ?
@@ -740,14 +800,16 @@ export function registerItoRoutes(app) {
       }
       if (room.phase === "submitting") {
         await transitionFromSubmitting(db, room);
+      } else if (room.phase === "ordering" && room.mode === "solo") {
+        return c.json({ok:false, message:"请等待全员锁定或倒计时结束"},409);
       } else if (room.phase === "ordering" || room.phase === "pairing") {
         await finalizeReveal(db, room);
       } else if (room.phase === "reveal") {
         const gameOver = (room.mode === "coop" && room.scoring === "classic" && room.lives <= 0)
           || room.round_num >= room.max_rounds;
         if (gameOver) {
-          await db.prepare("UPDATE ito_rooms SET phase = 'finished', phase_started_at = NULL, phase_duration = 0 WHERE id = ?")
-            .bind(room.id).run();
+          await db.prepare("UPDATE ito_rooms SET phase = 'finished', phase_started_at = NULL, phase_duration = 0 WHERE id = ? AND phase = 'reveal' AND round_num = ?")
+            .bind(room.id, room.round_num).run();
         } else {
           const res = await startNextRound(db, room, body.customTheme || null);
           if (res.error) return c.json({ ok: false, message: res.error }, 400);

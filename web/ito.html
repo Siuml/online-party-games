@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>命悬一线 · 二次元线</title>
+  <title>命悬一线 · 主题推理</title>
   <link rel="stylesheet" href="ito.css" />
-  <link rel="stylesheet" href="ito-print.css?v=guide">
+  <link rel="stylesheet" href="ito-print.css?v=solo1">
 </head>
 <body class="page-ito">
   <div class="ito-app">
@@ -19,9 +19,9 @@
     <main id="view-lobby" class="view">
       <div class="spread">
         <section class="cover">
-          <div class="edition">二次元线 <i></i> 02 — 20 人</div>
+          <div class="edition">主题推理 <i></i> 02 — 20 人</div>
           <h1>命悬<em>一</em>线</h1>
-          <p>藏好数字，选一个角色试试彼此的默契。</p>
+          <p>藏好数字，选一张线索卡试试彼此的默契。</p>
           <img class="cover-art" src="ito-thread.svg" alt="黑猫跃过连接 1 和 100 两张牌的红线" width="660" height="348" fetchpriority="high">
         </section>
         <section class="ticket" aria-label="房间入口">
@@ -39,7 +39,7 @@
           </label>
           <label class="field">
             <span>你的昵称</span>
-            <input id="join-name" type="text" maxlength="20" placeholder="输入昵称" />
+            <input id="join-name" type="text" maxlength="20" placeholder="重进请填原昵称" />
           </label>
           <button id="btn-join-room" class="btn-primary btn-block" type="button">加入房间</button>
           <div id="join-msg" class="msg" role="status"></div>
@@ -56,10 +56,11 @@
           <div class="field-row">
             <label class="field">
               <span class="label-with-tip">游戏模式
-                <span class="help-tip" tabindex="0" data-tip="蛛丝：全员合作把数字从小到大排成一条线；红线：两两配对找相加 ≤100 且最接近 100 的搭档。">?</span>
+                <span class="help-tip" tabindex="0" data-tip="蛛丝：全员合作把数字从小到大排成一条线；个人：独立排序，每张位置正确得 1 分；红线：两两配对找相加 ≤100 且最接近 100 的搭档。">?</span>
               </span>
               <select id="create-mode">
                 <option value="coop">蛛丝 · 合作排序</option>
+                <option value="solo">个人排序 · 按位置计分</option>
                 <option value="pair">红线 · 配对</option>
               </select>
             </label>
@@ -97,7 +98,7 @@
             </label>
             <label class="field">
               <span class="label-with-tip">提交时长(秒)
-                <span class="help-tip" tabindex="0" data-tip="每人提交二次元线索的倒计时，到点自动进入排序/配对阶段（15～300 秒）。">?</span>
+                <span class="help-tip" tabindex="0" data-tip="每人提交线索的倒计时，到点自动进入排序/配对阶段（15～300 秒）。">?</span>
               </span>
               <input id="create-submit-duration" type="number" min="15" max="300" value="90" />
             </label>
@@ -131,6 +132,7 @@
       <footer class="legend">
         <div><b>01</b><h2>蛛丝排序</h2><p>根据线索，把大家的牌从小到大排列。</p></div>
         <div><b>02</b><h2>红线配对</h2><p>找到搭档，让两张牌之和接近但不超过 100。</p></div>
+        <div><b>03</b><h2>个人排序</h2><p>独立排出所有牌，每放对一张得 1 分。</p></div>
       </footer>
       <dialog id="portrait" aria-labelledby="portrait-heading">
         <div class="avatar-picker-head">
@@ -200,11 +202,12 @@
               <div class="field-row">
                 <label class="field">
                   <span class="label-with-tip">模式
-                    <span class="help-tip" tabindex="0" data-tip="蛛丝为全员合作排序；红线为两两找搭档凑 100。">?</span>
+                    <span class="help-tip" tabindex="0" data-tip="蛛丝为全员合作排序；个人独立排序，每张位置正确得 1 分；红线为两两找搭档凑 100。">?</span>
                   </span>
                   <select id="lobby-mode">
                     <option value="coop">蛛丝 · 合作排序</option>
-                    <option value="pair">红线 · 配对</option>
+                    <option value="solo">个人排序 · 按位置计分</option>
+                <option value="pair">红线 · 配对</option>
                   </select>
                 </label>
                 <label class="field">
@@ -231,6 +234,9 @@
                   <input id="lobby-action-duration" type="number" min="15" max="600" value="120" />
                 </label>
               </div>
+              <label class="field"><span>总局数</span>
+                <input type="number" id="lobby-rounds" required min="1" max="10" step="1" value="3">
+              </label>
               <div id="lobby-coop-options" class="coop-options">
                 <label class="check-item">
                   <input id="lobby-use-deviation" type="checkbox" />
@@ -301,8 +307,8 @@
 
           <!-- 线索提交与二次元角色搜索 -->
           <div class="card">
-            <h3>选一个角色</h3>
-            <p class="hint">每轮只能选一个内置角色，不能附加文字。<strong>不能直接报数。</strong></p>
+            <h3>选一张线索卡</h3>
+            <p class="hint">每轮只能选一张内置线索卡，不能附加文字。<strong>不能直接报数。</strong></p>
 
             <div id="selected-char-preview" class="selected-char hidden">
               <img id="selected-char-img" src="" alt="" />
@@ -314,14 +320,14 @@
             </div>
 
             <div class="submit-actions">
-              <button id="btn-submit-clue" class="btn-primary" type="button">提交角色</button>
+              <button id="btn-submit-clue" class="btn-primary" type="button">提交线索</button>
               <span id="submit-msg" role="status" class="msg-inline"></span>
             </div>
 
             <hr class="divider" />
 
             <div class="anime-picker-head">
-              <h4>内置二次元角色库</h4>
+              <h4><span id="material-bank">线索库</span></h4>
               <div class="anime-search-bar">
                 <input id="anime-search-input" type="text" placeholder="搜索角色或作品" />
                 <button id="btn-anime-search" class="btn-chip" type="button">搜索</button>
@@ -341,12 +347,12 @@
               <h3 class="label-with-tip">从小到大排列
                 <span class="help-tip" tabindex="0" data-tip="房间内所有玩家都可以拖拽卡片（电脑）或点击 ← / → 按钮（手机）调整顺序，改动会实时同步给全员！倒计时结束自动锁定揭晓。">?</span>
               </h3>
-              <p class="hint">可拖拽卡片或点击「← / →」调整位置，所有人的调整会实时同步。你的秘密数字：<strong id="ordering-my-num" class="accent-text">--</strong></p>
+              <p class="hint"><span id="order-instructions"></span>你的秘密数字：<strong id="ordering-my-num" class="accent-text">--</strong></p>
             </div>
             <button id="btn-lock-reveal" class="btn-primary hidden" type="button">锁定顺序并翻牌</button>
           </div>
           <div id="order-status" class="hint" role="status"></div>
-          <div id="ordering-track" class="ordering-track"></div>
+          <div id="solo-progress"></div><div id="ordering-track" class="ordering-track"></div>
           <div id="guess-panel" class="guess-panel hidden">
             <div class="guess-head">
               <strong class="label-with-tip">翻牌前竞猜（秘密押注 · 猜中个人 +2 分）
@@ -392,7 +398,7 @@
             </div>
           </div>
 
-          <div id="reveal-coop-track" class="ordering-track hidden"></div>
+          <div id="solo-results" class="hidden"></div><div id="reveal-coop-track" class="ordering-track hidden"></div>
           <div id="reveal-pair-grid" class="reveal-pair-grid hidden"></div>
 
           <div id="reveal-awards" class="awards-row"></div>
@@ -421,8 +427,11 @@
             <h3 style="margin-bottom:6px;">个人精准度总榜（偏差越小越靠前）</h3>
             <ol id="finished-deviation-board" class="leaderboard"></ol>
           </div>
+          <details id="next-rules" class="hidden" style="text-align:left">
+            <summary>修改下一场规则</summary>
+          </details>
           <div class="finished-actions">
-            <button id="btn-restart-game" class="btn-primary hidden" type="button">再来一局</button>
+            <button id="btn-restart-game" class="btn-primary hidden" type="button">按原规则再来一局</button>
             <p id="finished-wait-tip" class="hint hidden">等待房主开启下一局…</p>
           </div>
         </div>
@@ -468,15 +477,21 @@
         <h4>蛛丝模式（合作排序）</h4>
         <ul>
           <li>每局每人秘密抽 1 张 <strong>1～100</strong> 数字牌。</li>
-          <li>根据二次元主题，从内置 <strong>500+ 角色库</strong>中选择一个角色来暗示大小（<strong>不能直接报数字</strong>）。</li>
+          <li>按题目选择一个角色或一张主题词卡来暗示大小（<strong>不能直接报数字</strong>）。</li>
           <li>全员提交后，<strong>房间内所有人</strong>都可以拖拽卡片（电脑）或点 <code>← / →</code>（手机）调整顺序，改动实时同步。</li>
           <li><strong>倒计时自动推进</strong>：提交线索与讨论排序到点都会自动进入下一环节并翻牌揭晓，房主也可在开局前自定义时长。</li>
           <li><strong>团建积分制</strong>：全员同队得分，不淘汰；每处升序正确 +1 分，全员完美升序额外 +3 分。<strong>经典 3 血制</strong>：出错扣血，完美升序回 1 血。</li>
           <li><strong>个人趣味奖</strong>：揭晓时自动评出「计量单位独立奖」（位置偏差最大）和「二次元老饕奖」（选角色卡最精准）。</li>
         </ul>
+        <h4>个人排序</h4>
+        <ul>
+          <li>选好线索后，每个人独立把全部牌从小到大排列，包括自己的牌。其他人只能看到锁定人数。</li>
+          <li>锁定后不能再改。全员锁定或时间到后一起揭晓，未锁定的玩家按最后保存的顺序结算。</li>
+          <li>每张牌的位置与正确顺序一致得 1 分。例如四张牌中只交换了中间两张，首尾正确，得 2 分。</li>
+        </ul>
         <h4>红线模式（跨组找搭档）</h4>
         <ul>
-          <li>同样每人 1 张秘密数字 + 选择一个角色。每轮至少有一组搭档合计不超过 100，奇数人数时至少一人落单。</li>
+          <li>同样每人 1 张秘密数字 + 选择一张线索卡。每轮至少有一组搭档合计不超过 100，奇数人数时至少一人落单。</li>
           <li>在线向你觉得“最搭”的玩家发起牵红线邀请，对方接受即锁定（互发邀请自动锁定）。</li>
           <li>亮牌后，两人数字相加 <strong>≤ 100 且最接近 100</strong> 得高分，<strong>正好 100</strong> 触发「天选搭档」+5 分！超过 100 爆牌 0 分。</li>
         </ul>
@@ -496,7 +511,7 @@
   </div>
 
   <script src="ito-avatars.js"></script>
-  <script src="ito.js?v=role3"></script>
+  <script src="ito.js?v=solo1"></script>
   <script src="game-replay.js?v=3"></script>
   <script src="ito-demo.js"></script>
 </body>

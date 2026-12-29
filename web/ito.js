@@ -160,13 +160,14 @@
     state.code = code;
     state.name = name;
     try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, name }));
       localStorage.setItem(SESSION_KEY, JSON.stringify({ code, name }));
     } catch {}
   }
 
   function loadSession() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
+      const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const obj = JSON.parse(raw);
       if (obj?.code && obj?.name) return obj;
@@ -176,13 +177,16 @@
 
   let pendingRead;
   function clearSession() {
+    const { code, name } = state;
     pendingRead?.abort();
     state.code = "";
     state.name = "";
     state.data = null;
     stopPolling();
     try {
-      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      const last = JSON.parse(localStorage.getItem(SESSION_KEY));
+      if (last?.code === code && last.name === name) localStorage.removeItem(SESSION_KEY);
     } catch {}
   }
 
@@ -253,9 +257,12 @@
       renderRoom();
     } catch (e) {
       if (pendingRead !== request || code !== state.code || name !== state.name) return;
-      if (String(e.message).includes("房间不存在")) {
+      if (/房间不存在|席位不存在/.test(e.message)) {
         clearSession();
         switchView("lobby");
+        $("join-msg").textContent = e.message;
+      } else if (!state.data) {
+        $("room-name-display").textContent = "连接中断，正在重试…";
       }
     } finally {
       clearTimeout(timeout);
@@ -300,16 +307,30 @@
   async function loadAnimeLibrary(keyword = "") {
     const version = ++searchVersion;
     const grid = $("anime-grid");
-    grid.innerHTML = `<div class="hint" style="grid-column:1/-1;text-align:center;padding:12px;">加载角色库中…</div>`;
+    grid.innerHTML = `<div class="hint" style="grid-column:1/-1;text-align:center;padding:12px;">加载线索库中…</div>`;
     try {
-      const q = keyword.trim()
-        ? `/api/anime/library?count=24&keyword=${encodeURIComponent(keyword.trim())}`
-        : `/api/anime/library?count=18`;
+      const {theme_pack: pack, theme} = state.data.room;
+      const words = pack && pack !== "anime";
+      grid.classList.toggle("word-bank", !!words);
+      $("material-bank").textContent = words ? "本题词卡" : "二次元角色库";
+      $("anime-search-input").placeholder = words ? "搜索本题词卡" : "搜索角色或作品";
+      const term = keyword.trim().toLowerCase();
+      const q = words ? "/api/ito/materials?" + new URLSearchParams({pack, topic:theme.id})
+        : term ? "/api/anime/library?count=24&keyword=" + encodeURIComponent(term) : "/api/anime/library?count=18";
       const res = await api(q);
       if (version !== searchVersion) return;
-      const items = (res.items || []).filter(ch => Number.isInteger(ch.id) && ch.id > 0 && ch.id < 9000000);
+      const items = (res.items || []).filter(ch => Number.isInteger(ch.id) && (words
+        ? ch.id < 0 && formatCharLabel(ch).toLowerCase().includes(term)
+        : ch.id > 0 && ch.id < 9000000));
+      if (words) {
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+        if (!term) items.splice(18);
+      }
       if (!items.length) {
-        grid.textContent = "没找到内置角色，请换个关键词或换一批。";
+        grid.textContent = "没找到线索，请换个关键词或换一批。";
         return;
       }
       grid.innerHTML = "";
@@ -322,7 +343,7 @@
           ? `<img src="${esc(ch.image)}" alt="${esc(displayName)}" loading="lazy" />`
           : `<div class="anime-card-placeholder">${esc(displayName.slice(0, 1))}</div>`;
         btn.innerHTML = `
-          ${avatarHtml}
+          ${words ? "" : avatarHtml}
           <div class="anime-card-meta">
             <div class="anime-card-name" title="${esc(formatCharLabel(ch))}">${esc(displayName)}</div>
             <div class="anime-card-src" title="${esc(ch.anime || "")}">${esc(ch.anime || "")}</div>
@@ -394,7 +415,7 @@
     // Top bar
     $("room-name-display").textContent = room.name || "房间";
     $("room-code-display").textContent = room.code;
-    $("room-mode-tag").textContent = room.mode === "pair" ? "红线配对" : "蛛丝排序";
+    $("room-mode-tag").textContent = room.mode === "solo" ? "个人排序" : room.mode === "pair" ? "红线配对" : "蛛丝排序";
     $("room-phase-tag").textContent = phaseLabel(room.phase);
     $("room-round-display").textContent = `第 ${room.round_num} / ${room.max_rounds} 局`;
     $("me-name-display").textContent = state.name + (isHost() ? " 👑" : "");
@@ -423,6 +444,11 @@
       updateTimerUI();
     }
 
+    if (phaseChanged) {
+      $("next-rules").open = false;
+      delete $("host-setup-card").dataset.loadedRoom;
+      state.lastRevealKey = "";
+    }
     if (room.phase === "waiting") renderWaiting(room, players);
     if (room.phase !== "ordering") state.dragCardId = null;
     if (room.phase === "submitting") renderSubmitting(room, data.cards);
@@ -445,6 +471,7 @@
         : { mood: "thinking", bubble: "思考中…" };
     }
     if (room.phase === "ordering") {
+      if (room.mode === "solo") return { mood: "thinking", bubble: "独立排序中" };
       if (room.use_guess_bonus && card?.has_guessed) {
         return { mood: "ready", bubble: "已押注!" };
       }
@@ -672,12 +699,26 @@
       pushAvatarUpdate(state.avatarId, hex, hex ? "已切换配色！" : "已恢复原色");
     });
 
+    renderSetup(room);
+  }
+
+  const setupHome = $("host-setup-card").parentElement;
+  function renderSetup(room) {
     const host = isHost();
+    const finished = room.phase === "finished";
+    const setup = $("host-setup-card");
+    const parent = finished ? $("next-rules") : setupHome;
+    if (setup.parentElement !== parent) parent.appendChild(setup);
     $("host-controls-body").classList.toggle("hidden", !host);
     $("non-host-wait-tip").classList.toggle("hidden", host);
-    if (host && $("host-setup-card").dataset.loadedRoom !== room.code) {
+    const key = room.code + ":" + room.phase;
+    if (host && setup.dataset.loadedRoom !== key) {
       // Polling should not reset the host’s draft while editing the form.
-      $("host-setup-card").dataset.loadedRoom = room.code;
+      setup.dataset.loadedRoom = key;
+      setup.querySelector("h3").textContent = finished ? "下一场设置" : "本局设置";
+      $("btn-start-game").textContent = finished ? "按新规则开局" : "开始游戏（至少 2 人）";
+      $("lobby-rounds").value = room.max_rounds;
+      $("custom-theme-input").value = "";
       if (document.activeElement !== $("lobby-mode")) $("lobby-mode").value = room.mode;
       if (document.activeElement !== $("lobby-scoring")) $("lobby-scoring").value = room.scoring;
       if (document.activeElement !== $("lobby-theme-pack")) $("lobby-theme-pack").value = room.theme_pack || "anime";
@@ -685,7 +726,7 @@
       if (document.activeElement !== $("lobby-action-duration")) $("lobby-action-duration").value = room.action_duration || 120;
       if (document.activeElement !== $("lobby-use-deviation")) $("lobby-use-deviation").checked = Boolean(room.use_deviation_rank);
       if (document.activeElement !== $("lobby-use-guess")) $("lobby-use-guess").checked = Boolean(room.use_guess_bonus);
-      $("lobby-coop-options").classList.toggle("hidden", $("lobby-mode").value !== "coop");
+      syncOptions("lobby");
     }
   }
 
@@ -728,7 +769,7 @@
     const saved = card?.submitted && card.anime_char_id === state.selectedChar?.id;
     const button = $("btn-submit-clue");
     button.disabled = !card || !state.selectedChar || saved || state.submitting;
-    button.textContent = state.submitting ? "提交中…" : saved ? "已提交" : card?.submitted ? "更换角色" : "提交角色";
+    button.textContent = state.submitting ? "提交中…" : saved ? "已提交" : card?.submitted ? "更换线索" : "提交线索";
     $("btn-clear-char").disabled = state.submitting || !!saved;
     $("anime-grid").inert = !!state.submitting;
     const msg = $("submit-msg");
@@ -753,7 +794,15 @@
   function renderOrdering(room, cards) {
     const myCard = getMyCard();
     $("ordering-my-num").textContent = myCard ? String(myCard.card_number) : "--";
-    $("btn-lock-reveal").classList.toggle("hidden", !isHost());
+    const solo = room.mode === "solo";
+    const lock = $("btn-lock-reveal");
+    lock.classList.toggle("hidden", !solo && !isHost());
+    lock.disabled = state.orderPending || room.order_locked;
+    lock.textContent = solo ? (room.order_locked ? "已锁定" : "锁定我的排序") : "锁定顺序并翻牌";
+    const note = solo ? "独立排列，其他人看不到你的顺序。每张位置正确得 1 分。锁定后不能修改，超时按当前顺序结算。" : "拖拽或点击箭头调整，所有人的修改实时同步。";
+    $("order-instructions").textContent = note;
+    $("panel-ordering").querySelector(".help-tip").dataset.tip = note;
+    $("solo-progress").textContent = solo ? `已锁定 ${room.locked_count} / ${cards.length} · 全员锁定或倒计时结束后揭晓` : "";
 
     const track = $("ordering-track");
     if (state.dragCardId || state.orderPending) return;
@@ -761,6 +810,8 @@
       track.dataset.round = String(myCard?.id);
       $("order-status").textContent = "";
     }
+    track.inert = !!room.order_locked;
+    if (room.order_locked) $("order-status").textContent = "你的顺序已锁定，等待揭晓";
     const list = orderedCards(room, cards);
     track.innerHTML = "";
 
@@ -873,7 +924,7 @@
     }
   }
 
-  async function pushOrder(orderIds, expectedOrder) {
+  async function pushOrder(orderIds, expectedOrder, lock = false) {
     if (state.orderPending) return;
     const track = $("ordering-track");
     const status = $("order-status");
@@ -881,27 +932,27 @@
     const current = () => state.data?.room.phase === "ordering" && getMyCard()?.id === cardId;
     state.orderPending = true;
     state.dragCardId = null;
-    status.textContent = "正在同步换位…";
+    status.textContent = lock ? "正在锁定…" : "正在同步换位…";
     track.setAttribute("aria-busy", "true");
     $("btn-lock-reveal").disabled = true;
     try {
       const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/order`, {
         method: "POST", signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({ name: state.name, orderIds, expectedOrder })
+        body: JSON.stringify({ name: state.name, orderIds, expectedOrder, lock })
       });
       if (!current()) return;
       state.data = data;
-      status.textContent = "换位已同步";
+      status.textContent = lock ? "已锁定" : data.room.mode === "solo" ? "个人排序已保存" : "换位已同步";
     } catch (e) {
       if (current()) {
-        status.textContent = "换位未确认：" + e.message;
+        status.textContent = (lock ? "锁定未确认：" : "换位未确认：") + e.message;
         await fetchState(true);
       }
     } finally {
       state.orderPending = false;
       track.removeAttribute("aria-busy");
       $("btn-lock-reveal").disabled = false;
-      if (state.data?.room.phase === "ordering") renderRoom();
+      if (state.data) renderRoom();
     }
   }
 
@@ -1079,7 +1130,25 @@
     const awardsEl = $("reveal-awards");
     awardsEl.innerHTML = "";
 
-    if (summary.mode === "coop") {
+    const soloPanel = $("solo-results");
+    soloPanel.classList.toggle("hidden", summary.mode !== "solo");
+    if (summary.mode === "solo") {
+      $("reveal-coop-track").classList.add("hidden");
+      $("reveal-pair-grid").classList.add("hidden");
+      $("btn-replay-flip").classList.add("hidden");
+      const byId = new Map(state.data.cards.map(c => [c.id, c]));
+      const mine = summary.results.find(r => r.name === state.name);
+      $("reveal-title").textContent = `位置命中 ${mine?.points ?? 0} / ${summary.correct.length}`;
+      $("reveal-subtitle").textContent = "每张位置正确得 1 分 · ✓ 表示该位置正确";
+      const row = (label, ids, check) => `<section><b>${esc(label)}</b><ol>${ids.map((id,i) => {
+        const c = byId.get(id);
+        const hit = check && summary.correct[i] === id;
+        return `<li class="${hit ? 'hit' : ''}"><strong>${hit ? "✓ " : ""}${c.card_number}</strong> ${esc(c.player_name)}<small>${esc(c.anime_char_name || "未提交")}</small></li>`;
+      }).join("")}</ol></section>`;
+      soloPanel.innerHTML = row("正确顺序", summary.correct, false) + [...summary.results]
+        .sort((a,b) => Number(b === mine) - Number(a === mine) || b.points - a.points)
+        .map(r => row(`${r.name}${r === mine ? "（我）" : ""} · +${r.points} 分${r.locked ? "" : " · 超时"}`, r.ids, true)).join("");
+    } else if (summary.mode === "coop") {
       $("reveal-coop-track").classList.remove("hidden");
       $("reveal-pair-grid").classList.add("hidden");
       $("btn-replay-flip").classList.remove("hidden");
@@ -1168,13 +1237,15 @@
   }
 
   function renderFinished(room, players) {
-    $("finished-summary").textContent = `共完成 ${room.round_num} 局 · ${room.mode === "pair" ? "红线配对" : "蛛丝合作"}模式`;
+    $("finished-summary").textContent = `共完成 ${room.round_num} 局 · ${room.mode === "solo" ? "个人排序" : room.mode === "pair" ? "红线配对" : "蛛丝合作"}模式`;
     renderPodium($("finished-podium-wrap"), players, room);
     renderLeaderboard($("finished-leaderboard"), players, room.use_guess_bonus);
     const devWrap = $("finished-deviation-wrap");
     const showDev = room.mode === "coop" && room.use_deviation_rank;
     devWrap.classList.toggle("hidden", !showDev);
     if (showDev) renderDeviationBoard($("finished-deviation-board"), players);
+    $("next-rules").classList.toggle("hidden", !isHost());
+    if (isHost()) renderSetup(room);
     $("btn-restart-game").classList.toggle("hidden", !isHost());
     $("finished-wait-tip").classList.toggle("hidden", isHost());
   }
@@ -1264,12 +1335,15 @@
     if (e.target === $("rules-modal")) dismissRules();
   });
 
-  $("create-mode").addEventListener("change", () => {
-    $("create-coop-options").classList.toggle("hidden", $("create-mode").value !== "coop");
-  });
-  $("lobby-mode").addEventListener("change", () => {
-    $("lobby-coop-options").classList.toggle("hidden", $("lobby-mode").value !== "coop");
-  });
+  function syncOptions(prefix) {
+    const mode = $(prefix + "-mode").value;
+    $(prefix + "-coop-options").classList.toggle("hidden", mode !== "coop");
+    $(prefix + "-scoring").closest("label").classList.toggle("hidden", mode !== "coop");
+  }
+  for (const prefix of ["create", "lobby"]) {
+    $(prefix + "-mode").addEventListener("change", () => syncOptions(prefix));
+    syncOptions(prefix);
+  }
 
   $("btn-create-room").addEventListener("click", async () => {
     $("create-msg").textContent = "";
@@ -1354,6 +1428,8 @@
   }
 
   $("btn-start-game").addEventListener("click", async () => {
+    if (!isHost() || !["waiting", "finished"].includes(state.data.room.phase)) return;
+    if (!$("lobby-rounds").reportValidity()) return;
     try {
       const customText = $("custom-theme-input").value.trim();
       const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/start`, {
@@ -1361,6 +1437,7 @@
         body: JSON.stringify({
           name: state.name,
           mode: $("lobby-mode").value,
+          maxRounds: Number($("lobby-rounds").value),
           scoring: $("lobby-scoring").value,
           themePack: $("lobby-theme-pack").value,
           submitDuration: Number($("lobby-submit-duration").value) || 90,
@@ -1441,7 +1518,11 @@
   }
 
   $("btn-host-skip-submit").addEventListener("click", hostAdvance);
-  $("btn-lock-reveal").addEventListener("click", hostAdvance);
+  $("btn-lock-reveal").addEventListener("click", () => {
+    const room = state.data.room;
+    if (room.mode !== "solo") return hostAdvance();
+    if (!room.order_locked) pushOrder(room.order_ids, room.order_ids, true);
+  });
   $("btn-pair-reveal").addEventListener("click", hostAdvance);
   $("btn-next-round").addEventListener("click", hostAdvance);
 
@@ -1494,8 +1575,10 @@
   // Restore session on load
   const saved = loadSession();
   if (saved) {
-    state.code = saved.code;
-    state.name = saved.name;
+    saveSession(saved.code, saved.name);
+    switchView("room");
+    $("room-code-display").textContent = saved.code;
+    $("room-name-display").textContent = "正在恢复座位…";
     startPolling();
     fetchState();
   } else {

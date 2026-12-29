@@ -59,7 +59,7 @@ body{line-height:1.55}
 #entry-create details{margin:0 0 18px}
 summary{padding:10px 0;cursor:pointer;font-size:14px;font-weight:700}
 summary:hover{color:var(--red)}
-.legend{border-block:1px solid;display:grid;grid-template-columns:1fr 1fr;padding:23px 0;gap:22px}
+.legend{border-block:1px solid;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:23px 0;gap:22px}
 .legend>div{gap:15px}
 .legend>div+div{border-left:1px solid var(--line-bright);padding-left:26px}
 .legend b{color:var(--red);font:italic 700 25px Georgia}
@@ -289,3 +289,18 @@ summary:hover{color:var(--red)}
 #lobby-avatar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #open-portrait span:last-child{flex:none}
 .color-picker-row[hidden]{display:none}
+
+.word-bank .anime-card{padding:10px 6px;justify-content:center;text-align:center}
+.word-bank .anime-card-name{font:800 17px/1.4 var(--serif);white-space:normal;overflow-wrap:anywhere}
+.word-bank .anime-card-src{margin-top:5px}
+#solo-progress:not(:empty){border-top:1px solid var(--line);padding:10px 0;color:var(--red)}
+#ordering-track[inert] .move-controls{display:none}
+#solo-results{overflow-x:auto;text-align:left}
+#solo-results section{padding:12px 0;border-top:1px solid var(--line)}
+#solo-results ol{display:flex;list-style:none;gap:6px;padding:0;margin:6px 0;width:max-content}
+#solo-results li{width:112px;overflow-wrap:anywhere;background:var(--bg-elev);padding:8px}
+#solo-results small{display:block;color:var(--ink-dim)}
+#solo-results .hit{background:#dfeddd;color:#175838}
+
+.clue-rank + .clue-char-name{padding:14px 0;font:800 19px/1.4 var(--serif);overflow-wrap:anywhere}
+#panel-reveal,#solo-results{min-width:0;max-width:100%}
