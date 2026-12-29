@@ -1,0 +1,11 @@
+2026-12-29 11:00 +08:00 | P1 命悬一线 · 无既有编号（Barry 新增需求）
+修改 web/ito.html、web/ito.js、web/ito-print.css、web/ito-scene3d.js、cloudflare/src/routes/ito.js；新增 docs/ito-avatar.txt。
+移除五个预设选项与完成按钮，新增上传入口和昵称联动。按确认方案将 96×96 JPEG 缩略图存入现有 avatar_id，同房展示，无迁移。
+验证：本地临时库已迁移，功能待测。提交：未提交。
+
+2026-12-29 11:03 +08:00 | 同一任务已完成（本地）
+修正 cloudflare/src/routes/ito.js 与 web/ito-scene3d.js 的 JPEG 前缀；完善 web/ito.html、web/ito-print.css、web/ito.js 的手机输入、提示和压缩期间进房保护。
+验证：9 项规则测试通过，git diff --check 通过。临时独立 D1，Edge 双会话，390px 与桌面：11 个预设 + 1 个上传位，PNG 上传、无效文件提示、姓名联动、开房、同房显示、刷新恢复、等待区上传和切回、2D 座位、领奖台及 3D 画布挂载通过。接口拒绝错误值、截断和超长头像。
+未测试（Not Tested）：真机及其他浏览器、JPEG/WebP 原图实测、3D 贴图视觉效果、生产环境。仅本地 Edge，已复核文件头判断、解码和纹理更新路径。
+提交：未提交。无表变更、无依赖变更。运行：cloudflare 目录 npm run dev，访问 /ito。
+2026-12-29 11:10:02 +08:00 | 头像功能提交 8fc6414，已推送 GitHub main。独立发布包 9 项规则测试通过，Cloudflare 预检确认 D1、静态资源和房间路由。首次发布 21dd7e96 被后续共享 Worker 部署替换，需再次核对生产入口。
