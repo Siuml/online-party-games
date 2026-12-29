@@ -1,0 +1,7 @@
+2026-12-30 00:07:58 +08:00 | P1 狼人杀：结算揭晓词语（无既有独立任务编号） | 9ee22a6
+
+修改 web/werewolf.html、web/werewolf.js、web/werewolf.css，及 cloudflare/src/routes/werewolf.js、backend/auth-demo/werewolf-routes.js、backend/auth-demo/werewolf-words.js、cloudflare/scripts/test-werewolf-words.mjs；新增本记录。
+结算卡移到胜负结果下方，逐人展示昵称、身份和本人看到的词语或提示。个人接口只在 finished 阶段为名单附上词语，仍在进行的对局中出局玩家只看身份，公共房间接口不提供结算词语。白板保留一条手动提示或两条系统提示，有天使时显示两边身份词。重开和离开时清除上一局的展示。没有数据库迁移。
+
+验证：node cloudflare/scripts/test-werewolf-words.mjs 通过本地 Worker/D1、Express/SQLite 的三种配置，覆盖对局中保密、出局保密、结算揭晓与 Worker 重开清除；node backend/auth-demo/qa/run_rules_v2.mjs 规则回归 10/10；node --check、git diff --check 通过。Edge 四席位本地联测通过：开局保密、猜词结算后四端展示正确、重开清空；包含 390 像素宽视口。
+未测试（Not Tested）：实体手机和正式站。未推送、未部署。
