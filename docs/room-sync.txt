@@ -1,3 +1,4 @@
 2026-12-29T13:19:26.007Z | P1-ROOM-SYNC | 新增 web/room-sync.js、web/room-sync.css；修改 web/ito.html、web/ito.js、web/werewolf.html、web/werewolf.js，房间状态与主动重试接入已有轮询。待本地验证，未提交。
 2026-12-29T21:21:17.6153832+08:00 | P1-ROOM-SYNC | 修改 web/room-sync.css，狼人杀窄屏房名和状态、房号、复制与离开按行排列。两款建房、离线、恢复、503 后手动重试已通过。待复核布局，未提交。
 2026-12-29T21:22:21.0857473+08:00 | P1-ROOM-SYNC | 本地独立 D1 两款建房及刷新恢复、375/1280 浏览器布局、慢网、离线、联网恢复、503及重试通过；Node 语法与 git diff --check 通过。截图 cloudflare/output/playwright/sync0.png、sync1.png。未测试（Not Tested）：实体手机、生产环境，仅本地。未提交。
+2026-12-29T13:28:26.139Z | P1-ROOM-SYNC | 两款游戏同步状态提交 8215e8eeacfed793624f2e88b3d5ddcca801e5e8。发布范围核对通过，排除其他样式。
