@@ -1,6 +1,20 @@
 const $=id=>document.getElementById(id);
-const animals='🐱猫 🐶狗 🐰兔子 🦊狐狸 🐼熊猫 🦁狮子 🐯老虎 🐵猴子 🐘大象 🦒长颈鹿 🦓斑马 🦔刺猬 🐧企鹅 🦉猫头鹰 🐤小鸡 🦆鸭子 🐸青蛙 🐢乌龟 🐍蛇 🦋蝴蝶 🐝蜜蜂 🐙章鱼 🐬海豚 🦈鲨鱼'.split(' ').map(s=>({name:s.slice(2),icon:s.slice(0,2)}));
-let cards=animals;
+const presets=identityPacks, animals=presets[0].cards;
+const groups=[...new Set(presets.map(p=>p.group))];
+const symbols=new Map(presets.flatMap(p=>p.cards.map(c=>[c.name,c.icon])));
+const animalArt=new Map(animals.map((c,i)=>[c.name,stickers.animals[i]]));
+function packOptions(){
+  return groups.map(group=>'<optgroup label="'+group+'">'+presets.map((p,i)=>
+    p.group===group?'<option value="'+i+'" '+(p===preset?'selected':'')+'>'+p.title+'</option>':''
+  ).join('')+'</optgroup>').join('');
+}
+// Match the entire ordered list for the title; individual cards keep their own art.
+function matchPreset(items){
+  if(!items)return presets[0];
+  return presets.find(p=>p.cards.length===items.length &&
+    items.every((c,i)=>!c.img && c.name===p.cards[i].name));
+}
+let preset=presets[0],cards=animals;
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 let state, busy=false, choosing=false, timer, down=new Set();
 const room=new URLSearchParams(location.search).get('room')||'';
@@ -91,9 +105,10 @@ async function send(action,extra={},manual=false){
       down=new Set(JSON.parse(sessionStorage.getItem(data.id+':'+data.round)||'[]'));
     }
     if(data.deckId && data.deckId===state?.deckId)data.deck=state.deck;
-    cards=data.deck||animals;
+    preset=matchPreset(data.deck);
+    cards=preset?.cards||data.deck;
     if(action==='deck'||data.phase==='play')$('editor').close();
-    if(action==='deck' && data.deck){
+    if(action==='deck' && data.deck && !preset){
       try{localStorage.lastIdentityDeck=JSON.stringify(data.deck)}
       catch{toast('已应用，浏览器空间不足，无法保存到本机')}
     }
@@ -152,11 +167,16 @@ function waiting(players,host,me,standings,title){
       <div class="tools"><h2>玩家席</h2><b>${players.length} / 8 人</b></div>
       <div class="players">${players.map((x,i)=>seat(x,i,me,false)).join('')}${empty}</div>`}</div>
     <div class="sheet setup">
-      <div class="fan" aria-hidden="true">${[2,0,4].map(i=>'<div>'+stickers.animals[i]+'</div>').join('')}</div>
-      <h2>${title}</h2>
-      ${host?`<div class="options"><button id="edit">自定义牌组</button>${state.deck?'<button id="animals">换回动物牌</button>':''}</div>
+      <div class="fan" aria-hidden="true">${[2,0,4].map(i=>'<div>'+art(i)+'</div>').join('')}</div>
+      ${host?`<div class="picker">
+        <div class="options"><label for="pack">牌组选择</label><button id="edit">编辑当前牌组</button></div>
+        <select id="pack">
+          ${!preset?'<option value="" disabled selected>'+title+'</option>':''}
+          ${packOptions()}
+        </select>
+      </div>
       <p>${players.length<2?'再邀请 1 位朋友就可以开始啦':players.length+' 人已到齐，随时可以发牌'}</p>
-      <button class="primary" id="start" ${players.length<2?'disabled':''}>${state.round?'再来一轮':'开始游戏'}</button>`:'<p>等待房主发牌…</p>'}
+      <button class="primary" id="start" ${players.length<2?'disabled':''}>${state.round?'再来一轮':'开始游戏'}</button>`:'<h2>'+title+'</h2><p>等待房主发牌…</p>'}
     </div></div>`;
 }
 function playTable(me,host,players,round,log){
@@ -182,7 +202,7 @@ function render(clear=false){
   const {players,phase,id,code,round,log}=state;
   const me=players.find(x=>x.id===id),host=players[0]===me,live=phase==='play';
   const standings=players.filter(x=>x.rank||Number.isInteger(x.card)).sort((a,b)=>(a.rank||99)-(b.rank||99));
-  const title=state.deck?'自定义 · '+cards.length+' 张':'动物派对 · 24 张';
+  const title=(preset?.title||'自定义')+' · '+cards.length+' 张';
   document.body.classList.add('inRoom');
   document.body.classList.toggle('playing',live);
   const prevLog=$('recentLog')?.scrollTop||0;
@@ -210,7 +230,19 @@ function render(clear=false){
   $('leave').onclick=()=>{if(confirm('离开后将失去当前积分，确定离开？'))send('leave')};
   if($('start'))$('start').onclick=()=>send('start');
   if($('edit'))$('edit').onclick=openEditor;
-  if($('animals'))$('animals').onclick=()=>send('deck',{deck:null});
+  if($('pack'))$('pack').onchange=async e=>{
+    const select=e.target, next=presets[select.value];
+    select.disabled=true;
+    $('edit').disabled=true;
+    $('start').disabled=true;
+    await send('deck',{deck:next.cards===animals?null:next.cards.map(({name})=>({name}))});
+    if(select.isConnected){
+      select.value=preset?String(presets.indexOf(preset)):'';
+      select.disabled=false;
+      $('edit').disabled=false;
+      $('start').disabled=state.players.length<2;
+    }
+  };
   if($('end'))$('end').onclick=()=>{if(confirm('提前结束本轮？未猜对的玩家本轮得 0 分。'))send('end')};
   if(!live)return;
   $('historyBtn').onclick=()=>$('historyBox').showModal();
@@ -248,7 +280,8 @@ function art(i){
   const s=cards[i];
   if(!s)return stickers.mystery;
   if(s.img)return '<img src="'+s.img+'" alt="">';
-  return cards===animals ? stickers.animals[i] : '<i>✦</i>';
+  if(animalArt.has(s.name))return animalArt.get(s.name);
+  return '<i class="symbol" aria-hidden="true">'+(symbols.get(s.name)||'✦')+'</i>';
 }
 function face(i){return art(i)+esc(cards[i].name)}
 const pics=new Map();
@@ -266,7 +299,9 @@ function preview(){
       const img=new Image();
       img.src=pics.get(name);
       btn.append(img);
-    }else btn.append('＋ ');
+    }else if(animalArt.has(name)){
+      btn.innerHTML=animalArt.get(name);
+    }else btn.append((symbols.get(name)||'＋')+' ');
     btn.append(name);
     btn.onclick=()=>{selected=name;$('photo').click()};
     wrap.append(btn);
@@ -287,9 +322,13 @@ function fillEditor(items){
   preview();
 }
 function openEditor(){
-  fillEditor(state.deck||[]);
+  $('editTitle').textContent=preset?.title||'自定义牌组';
+  fillEditor(cards);
   $('editor').showModal();
+  $('editor').scrollTop=0;
 }
+$('restorePack').onclick=()=>fillEditor(cards);
+$('blankPack').onclick=()=>{fillEditor([]);$('names').focus()};
 $('names').oninput=preview;
 $('cancel').onclick=()=>$('editor').close();
 $('load').onclick=()=>{

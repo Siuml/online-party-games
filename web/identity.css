@@ -35,6 +35,18 @@ dialog::backdrop{background:#201a2566}
 @media(max-height:740px){.hero{width:66%;margin-bottom:-6%}label{margin:10px 0}.split,small{margin-top:14px}}
 #editor{width:min(600px,95%);max-height:90dvh}
 textarea{box-sizing:border-box;width:100%;border:var(--border);border-radius:12px;font:inherit;padding:10px;resize:vertical;margin-bottom:8px}
+#editor h2{font-size:20px;margin:0}
+#editor p{font-size:14px;margin:10px 0}
+#editor summary{cursor:pointer;font-size:14px;margin:14px 0;font-weight:bold}
+#editor .editActions{gap:6px}
+.editActions button{padding:6px 8px;font-size:13px;box-shadow:0 2px var(--ink)}
+#previews svg{height:48px;width:100%;display:block}
+@media(max-width:520px){
+  #editor{padding:14px}
+  #editor h2{font-size:17px}
+  #count{width:100%}
+  #editor .editActions button{flex:auto;padding:6px 3px;font-size:12px}
+}
 #previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin:16px 0}
 #previews button,.deck button{white-space:normal;overflow-wrap:anywhere;padding:6px 3px}
 #previews button{width:100%;font-size:14px}
@@ -101,7 +113,15 @@ body.inRoom{
 .fan div{background:#ffd2ba;transform:rotate(-17deg);padding:4px;width:79px;height:94px;border:2px solid;border-radius:14px;box-shadow:0 3px;margin:0 -9px}
 .fan div:nth-child(2){transform:translateY(-10px);background:#fffdf4;z-index:1}
 .fan div:last-child{transform:rotate(17deg);background:#c7ddff}
-#game .options{flex-wrap:wrap;justify-content:center}
+.picker{width:100%}
+#game .options{justify-content:space-between;margin-bottom:8px}
+.picker label{margin:0;font-size:16px}
+.picker select{font:inherit;font-weight:bold;color:var(--ink);background:var(--paper);border:var(--border);border-radius:13px;width:100%;padding:10px;cursor:pointer;box-shadow:0 3px #ad8b63}
+#game .symbol{font-style:normal;display:grid;place-items:center;line-height:1;font-size:clamp(23px,6vw,36px)}
+.fan .symbol,.portrait .symbol{height:100%}
+#game .fan .symbol{font-size:clamp(36px,10vw,47px)}
+#game .portrait .symbol{font-size:clamp(18px,5vw,29px)}
+#game .rankline .symbol{width:clamp(34px,8vw,46px);flex-shrink:0}
 #game .options button{background:#fffbef;border:1px solid #a68e70;box-shadow:none;font-size:14px}
 .players{display:grid;align-items:stretch;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .lineup .players{margin-top:22px}

@@ -4,3 +4,7 @@
 2026-12-29T02:59:43.731Z | P2-ID-UI | 四人局本地创建、问答、翻牌刷新、猜中、结算及再开局通过；八人局长昵称导致座位高低不齐，调整 web/identity.css 座位网格，待复验。未提交。
 2026-12-29 11:08:00 +08:00 | P2-ID-UI | web/identity.html、web/identity.css、web/identity.js、web/identity-art.js 验收：Node 语法、git diff --check 通过。本地独立 D1：双人自定义牌组、四人问答至结算及再开、八人长昵称复验通过，浏览器桌面与手机尺寸检查通过。未测试（Not Tested）：无实体手机，未在线上创建多人测试房间。截图、检查脚本和隔离发布包位于 cloudflare/output/playwright/，仅供测试。基于 4a86e31 发布 Cloudflare 2b5ddf40-a2e8-4628-8635-830eb052e0d1；预览子域名超时，正式域名四项资源与本地逐字节一致，玩法说明可用，房间查询返回预期的不存在提示。未提交。
 2026-12-29 11:14:09 +08:00 | P2-ID-UI | 上述四个前端文件与验收包一致，Node 语法与暂存区差异检查通过，Cloudflare main 自动构建配置已核对。UI 提交：f794967602db1be658f5bdf6e9b838e1b0c86af6。
+2026-12-29T03:28:17.280Z | P1-ID-PACKS | web/identity.js, web/identity.css, web/identity.html | 更新内置牌组选择、同步预览与适配。待验证，未提交。
+2026-12-29 11:33:13 +08:00 | P1-ID-PACKS | web/identity.js、web/identity.css、web/identity.html：动物牌外新增五套 24 张主题牌组，复用房主换牌机制，更新规则与样式。本地隔离 D1，Node 语法、git diff --check、test-identity.mjs 2～8人通过；Playwright 双人六套开局/猜中/结算、重载同步和自定义存档恢复通过。初次测试未满足提前结算条件、重复处理确认框和等待隐藏选项，调整测试后分段复验。截图位于 cloudflare/output/playwright/pack-*.png。未测试（Not Tested）：实体手机及生产环境，本次限本地开发。未提交。
+2026-12-29T03:45:53.924Z | P1-ID-PACKEDIT | 新增 web/identity-packs.js，修改 web/identity.js、web/identity.html、web/identity.css：17 套分组牌库，预填编辑、恢复和按牌名保图。待本地验证。未提交。
+2026-12-29 11:49:00 +08:00 | P1-ID-PACKEDIT | 17 套共 408 个不同牌名，语法和差异检查通过。独立本地 D1：test-identity.mjs 2～8 人通过。浏览器逐套检查编辑预填、空牌与重复校验、恢复和取消，二次元2 改为20张后重载、朋友端同步、图标和开局通过。截图 cloudflare/output/playwright/packedit-phone.png。实体手机、生产环境未测试（Not Tested），本次仅本地。未提交。

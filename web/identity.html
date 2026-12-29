@@ -2,7 +2,7 @@
 <html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>贴贴猜猜 · 小小的面包</title>
-<link rel="stylesheet" href="identity.css?v=5">
+<link rel="stylesheet" href="identity.css?v=7">
 <header><a href="/#games">‹　游戏大厅</a><button hidden id="connection" aria-live="polite" title="点击重新同步"></button><button id="help">玩法说明</button></header>
 <main>
 <section id="home">
@@ -35,7 +35,7 @@
 <div class="split">或加入朋友的房间</div>
 <div class="row"><input id="code" inputmode="numeric" maxlength="6" aria-label="房间号" placeholder="6 位房间号"><button id="join">加入</button></div>
 </form>
-<small>2 – 8 人　·　动物 / 自定义　·　多人在线</small>
+<small>2 – 8 人　·　17 套内置牌组 / 自定义　·　多人在线</small>
 </div></section>
 <section id="game" hidden></section></main>
 <dialog id="rules" aria-labelledby="guideTitle">
@@ -47,7 +47,7 @@
     <button class="primary" id="watch">看四人定格演示 · 23 帧</button>
     <p class="goal">大家都看得到你的牌，只有你看不到。越早猜中，得分越高。</p>
     <ol>
-      <li><b>发牌</b>　2～8 人入座，房主开局。默认 24 张动物牌，也能自定义 8～24 张图文牌。每人一张，互不重复。</li>
+      <li><b>发牌</b>　2～8 人入座，房主开局。房主可选 17 套主题牌组（每套 24 张），点「编辑当前牌组」可修改牌名或配图，保留 8～24 张。每人一张，互不重复。</li>
       <li><b>问朋友</b>　不用轮流。问一个是非题，比如「我会飞吗？」其他玩家按你的牌回答「是」「否」或「不确定」。等这题答完，再提问或猜牌。</li>
       <li><b>翻牌排除</b>　先点掉朋友的牌，再根据回答排除候选。再点一次就能恢复，只有你看得到这些标记。</li>
       <li><b>猜身份</b>　点「猜身份」再选牌确认。猜错要重新提问，收到「是」或「否」才能再猜。猜中仍能帮朋友答题。</li>
@@ -67,12 +67,12 @@
     </div>
   </section>
 </dialog>
-<dialog id="editor">
-<div class="tools"><h2>自定义牌组</h2><button id="cancel">关闭</button></div>
-<p>每行一个牌名，共 8～24 张。点卡片配图或换图。</p>
-<textarea id="names" rows="5" maxlength="800" placeholder="输入或粘贴牌名，每行一张"></textarea>
-<div class="tools"><b id="count"></b><button id="load">读取上次保存</button></div>
-<div id="previews"></div>
+<dialog id="editor" aria-labelledby="editTitle">
+<div class="tools"><h2 id="editTitle">编辑牌组</h2><button id="cancel">关闭</button></div>
+<p>每行一张，共 8～24 张。修改只在本房间生效。</p>
+<textarea aria-label="编辑牌名，每行一张" id="names" rows="7" maxlength="800" placeholder="输入或粘贴牌名，每行一张"></textarea>
+<div class="tools editActions"><b id="count"></b><button id="restorePack">恢复当前牌组</button><button id="blankPack">清空</button><button id="load">读取上次保存</button></div>
+<details><summary>卡片预览 · 点卡片配图或换图</summary><div id="previews"></div></details>
 <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 <p id="hint" role="alert"></p>
 <button id="apply" class="primary">保存并应用到房间</button>
@@ -82,4 +82,4 @@
 <div id="fullLog"></div>
 </dialog>
 <div role="status" id="toast" hidden></div>
-<script src="identity-art.js?v=1"></script><script src="identity.js?v=4"></script><script src="game-replay.js?v=3"></script><script src="identity-demo.js?v=2"></script></html>
+<script src="identity-art.js?v=1"></script><script src="identity-packs.js?v=1"></script><script src="identity.js?v=6"></script><script src="game-replay.js?v=3"></script><script src="identity-demo.js?v=2"></script></html>
