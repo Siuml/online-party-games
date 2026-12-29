@@ -75,7 +75,7 @@ async function send(action,extra={},manual=false){
       if(action==='deck' && $('editor').open){$('hint').textContent=data.error;return;}
       if(action==='sync' && /已离开|不存在/.test(data.error)){
         sessionStorage.removeItem('identity:'+state.code);
-        document.body.classList.remove('playing');
+        document.body.classList.remove('playing','inRoom');
         state=null;
         $('historyBox').close();
         statusText('');
@@ -126,11 +126,64 @@ if(room && sessionStorage.getItem('identity:'+room)){
 setInterval(()=>{if(state&&!document.hidden)send('sync')},1800);
 
 
+function seat(x,i,me,live){
+  const mine=x===me;
+  const badge=mine?'我':i===0?'房主':'';
+  return `<article class="${mine?'mine':''}">
+    <span class="portrait">${live?art(x.card):stickers.bread}</span>
+    <div class="person"><span>${esc(x.name)}${badge?`<small>${badge}</small>`:''}</span>
+    <b>${live?esc(cards[x.card]?.name||'我的身份'):i===0?'房主':'已入座'}</b></div>
+    <span class="score">${x.rank&&live?'第 '+x.rank+' 名 · ':''}${x.score} 分</span>
+  </article>`;
+}
+function results(standings,round){
+  return `<div class="results"><h2>${stickers.prize} 第 ${round} 轮结算</h2>
+    ${standings.map(x=>`<div class="rankline" data-rank="${x.rank||0}">
+      <strong>${x.rank?'#'+x.rank:'—'}</strong>
+      <div>${art(x.card)}<span>${esc(x.name)}<b>${esc(cards[x.card]?.name||'')}</b></span></div>
+      <em>${x.rank?'+'+x.points:'未猜对'}</em><span>总计 ${x.score} 分</span>
+    </div>`).join('')}</div>`;
+}
+function waiting(players,host,me,standings,title){
+  const over=state.phase==='over';
+  const empty=Array.from({length:8-players.length},()=>'<div class="vacant" aria-hidden="true">＋</div>').join('');
+  return `<div class="waiting">
+    <div class="sheet lineup">${over?results(standings,state.round):`
+      <div class="tools"><h2>玩家席</h2><b>${players.length} / 8 人</b></div>
+      <div class="players">${players.map((x,i)=>seat(x,i,me,false)).join('')}${empty}</div>`}</div>
+    <div class="sheet setup">
+      <div class="fan" aria-hidden="true">${[2,0,4].map(i=>'<div>'+stickers.animals[i]+'</div>').join('')}</div>
+      <h2>${title}</h2>
+      ${host?`<div class="options"><button id="edit">自定义牌组</button>${state.deck?'<button id="animals">换回动物牌</button>':''}</div>
+      <p>${players.length<2?'再邀请 1 位朋友就可以开始啦':players.length+' 人已到齐，随时可以发牌'}</p>
+      <button class="primary" id="start" ${players.length<2?'disabled':''}>${state.round?'再来一轮':'开始游戏'}</button>`:'<p>等待房主发牌…</p>'}
+    </div></div>`;
+}
+function playTable(me,host,players,round,log){
+  const pending=players.filter(x=>x!==me&&x.question);
+  return `<div class="players" style="--seats:${players.length}">${players.map((x,i)=>seat(x,i,me,true)).join('')}</div>
+    <div class="board">
+    <div class="sheet box">${me.rank?`<div class="solved">${stickers.prize}<h2>第 ${me.rank} 名 · +${me.points} 分</h2><p>猜对啦！你还可以继续回答朋友的问题。</p></div>`:`
+      <div class="tools"><b id="left"></b><button id="reset">重置</button>
+      <button id="guess" class="primary" ${me.lock||me.question?'disabled':''}>猜身份</button></div>
+      <div class="deck" id="deck"></div>`}</div>
+    <aside class="sheet"><div class="tools"><b>是非问答</b><button id="historyBtn">问答记录 (${log.length}) ↗</button></div>
+    ${me.lock?'<p class="notice">猜错啦！再获得一次明确回答才能猜。</p>':''}
+    ${me.rank?'':me.question?`<p class="notice">等待回答：${esc(me.question)}</p>`:`<form class="row" id="ask"><input id="question" aria-label="输入是非题" placeholder="我会飞吗？" required maxlength="60"><button>提问</button></form>`}
+    <div class="pending">${pending.map(x=>`<div class="reply"><b>${esc(x.name)} · ${esc(cards[x.card].name)}</b><p>${esc(x.question)}</p>
+    <div class="row">${['是','否','不确定'].map(a=>`<button data-person="${x.id}">${a}</button>`).join('')}</div></div>`).join('')}</div>
+    <div id="recentLog">${log.length?historyRows(log):`<div class="quiet">${stickers.mystery}<strong>还没有问答</strong>试着从外形、习惯或用途问起</div>`}</div>
+    </aside></div>
+    <div class="tools progress">已猜对 ${state.finished||0} 人 · 首名 ${state.seats||players.length} 分，每名递减 1 分
+    ${host&&state.finished?'<button id="end">提前结算</button>':''}</div>`;
+}
+
 function render(clear=false){
   const {players,phase,id,code,round,log}=state;
   const me=players.find(x=>x.id===id),host=players[0]===me,live=phase==='play';
   const standings=players.filter(x=>x.rank||Number.isInteger(x.card)).sort((a,b)=>(a.rank||99)-(b.rank||99));
   const title=state.deck?'自定义 · '+cards.length+' 张':'动物派对 · 24 张';
+  document.body.classList.add('inRoom');
   document.body.classList.toggle('playing',live);
   const prevLog=$('recentLog')?.scrollTop||0;
   const oldRound=$('historyTitle').dataset.round;
@@ -143,28 +196,13 @@ function render(clear=false){
   $('home').hidden=true;
   $('game').hidden=false;
   $('game').innerHTML=`
-    <div class="tools"><b>房间 ${code} · ${players.length}/8</b><button id="invite">邀请链接</button><button id="leave">离开</button></div>
-    <div class="players" style="--seats:${players.length}">${players.map((x,i)=>`<article class="${x===me?'mine':''}">
-      <span>${i===0?'♛ ':''}${esc(x.name)}${x===me?' (我)':''}</span>
-      <b>${phase==='lobby'?'已入座':face(x.card)}</b>${phase!=='lobby'&&x.rank?`<em>第 ${x.rank} 名 · +${x.points}</em>`:''}<span class="score">总分 ${x.score}</span></article>`).join('')}</div>
-    ${live?'':`<div class="panel"><h2>${phase==='over'?'第 '+round+' 轮结算':'等朋友来入座'}</h2>
-    ${phase==='over'?standings.map(x=>`<div class="rankline"><span>${x.rank?'第 '+x.rank+' 名':'未猜对'}　${esc(x.name)}</span><strong>+${x.points||0}　累计 ${x.score} 分</strong></div>`).join(''):''}
-    <p>${title}</p>
-    ${host?`<div class="options"><button id="edit">自定义牌组</button>${state.deck?'<button id="animals">换回动物牌</button>':''}</div>`:''}
-    <p>${host?'把链接发给朋友，至少两人即可开始。':'等待房主发牌…'}</p>
-    ${host?`<button class="primary" id="start" ${players.length<2?'disabled':''}>${round?'再来一轮':'开始游戏'}</button>`:''}</div>`}
-    ${!live?'':`<div class="tools progress"><p>已猜对 ${state.finished||0} 人 · 首名 ${state.seats||players.length} 分，每名递减 1 分</p>
-    ${host&&state.finished?'<button id="end">提前结算</button>':''}</div>
-    <div class="board"><div class="box">${me.rank?`<h2>第 ${me.rank} 名 · +${me.points} 分</h2><p>你已经猜对啦！还可以继续帮朋友回答问题。</p>`:''}<div ${me.rank?'hidden':''}><div class="tools"><b id="left"></b><button id="reset">重置</button>
-    <button id="guess" class="primary" style="width:auto" ${me.lock||me.question?'disabled':''}>猜身份</button></div>
-    <div class="deck" id="deck"></div></div></div>
-    <aside><div class="tools"><b>第 ${round} 轮 · 是非问答</b><button id="historyBtn">问答记录 (${log.length}) ↗</button></div>
-    ${me.lock?'<p>猜错啦！再获得一次明确回答才能猜。</p>':''}
-    ${me.rank?'':me.question?`<p>等待回答：${esc(me.question)}</p>`:`<form class="row" id="ask"><input id="question" placeholder="我会飞吗？" required maxlength="60"><button>提问</button></form>`}
-    <div class="pending">${players.filter(x=>x!==me&&x.question).map(x=>`<p>${esc(x.name)}（${esc(cards[x.card].name)}）：${esc(x.question)}</p>
-    <div class="row">${['是','否','不确定'].map(a=>`<button data-person="${x.id}">${a}</button>`).join('')}</div>`).join('')}
-    </div><div id="recentLog">${historyRows(log)}</div>
-    </aside></div>`}`;
+    <div class="roomStrip">
+      <div class="brand">${stickers.bread}<strong>贴贴猜猜</strong></div>
+      <b class="round">${live?'第 '+round+' 轮':phase==='over'?'本轮结束':'等待入座'}</b>
+      <span class="code">房间 <b>${code}</b></span>
+      <button id="invite">邀请好友</button><button id="leave">离开</button>
+    </div>
+    ${live?playTable(me,host,players,round,log):waiting(players,host,me,standings,title)}`;
   $('invite').onclick=async()=>{
     try{await navigator.clipboard.writeText(location.href);toast('已复制，发给朋友就能加入')}
     catch{prompt('复制邀请链接',location.href)}
@@ -189,7 +227,7 @@ function render(clear=false){
   deck();
 }
 function deck(){
-  $('left').textContent=choosing?'选择你的身份':'剩 '+(cards.length-down.size)+' 张 · 点牌排除';
+  $('left').innerHTML=choosing?'选择你的身份':'剩 '+(cards.length-down.size)+' 张<span>点牌排除</span>';
   $('guess').textContent=choosing?'取消':'猜身份';
   $('deck').classList.toggle('choosing',choosing);
   $('deck').innerHTML=cards.map((s,i)=>{
@@ -206,11 +244,13 @@ function deck(){
   });
   sessionStorage.setItem(state.id+':'+state.round,JSON.stringify([...down]));
 }
-function face(i){
+function art(i){
   const s=cards[i];
-  if(!s)return '？我的身份';
-  return (s.img?'<img src="'+s.img+'" alt="">':'<i>'+(s.icon||'✦')+'</i>')+esc(s.name);
+  if(!s)return stickers.mystery;
+  if(s.img)return '<img src="'+s.img+'" alt="">';
+  return cards===animals ? stickers.animals[i] : '<i>✦</i>';
 }
+function face(i){return art(i)+esc(cards[i].name)}
 const pics=new Map();
 let selected;
 function names(){return $('names').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}

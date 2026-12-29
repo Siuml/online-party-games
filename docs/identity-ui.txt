@@ -1,0 +1,5 @@
+2026-12-29 10:54:54 +08:00 | P2-ID-UI 贴贴猜猜内部界面优化
+修改 web/identity.html、web/identity.css、web/identity.js；新增 web/identity-art.js。用统一动物贴纸、座位、翻牌和结算布局提升可读性。接口、计分与演示保留。
+验证：等待本地验收。提交：未提交。
+2026-12-29T02:59:43.731Z | P2-ID-UI | 四人局本地创建、问答、翻牌刷新、猜中、结算及再开局通过；八人局长昵称导致座位高低不齐，调整 web/identity.css 座位网格，待复验。未提交。
+2026-12-29 11:08:00 +08:00 | P2-ID-UI | web/identity.html、web/identity.css、web/identity.js、web/identity-art.js 验收：Node 语法、git diff --check 通过。本地独立 D1：双人自定义牌组、四人问答至结算及再开、八人长昵称复验通过，浏览器桌面与手机尺寸检查通过。未测试（Not Tested）：无实体手机，未在线上创建多人测试房间。截图、检查脚本和隔离发布包位于 cloudflare/output/playwright/，仅供测试。基于 4a86e31 发布 Cloudflare 2b5ddf40-a2e8-4628-8635-830eb052e0d1；预览子域名超时，正式域名四项资源与本地逐字节一致，玩法说明可用，房间查询返回预期的不存在提示。未提交。

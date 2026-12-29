@@ -29,24 +29,9 @@ label input{margin-top:6px;font-size:16px}
 .split{margin-bottom:12px}
 dialog{width:min(380px,93%);padding:24px}
 dialog::backdrop{background:#201a2566}
-#game{margin:32px auto}
-.tools,.players,.actions{flex-wrap:wrap}
-.players{margin:16px 0;align-items:stretch}
-article{flex:1 1 135px;text-align:center;overflow-wrap:anywhere}
-article b{display:block}
-.mine{background:#ffe29b}
-.board{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
-.deck{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:16px}
-.deck button{background:#fffdf5;padding:7px 0;font-size:14px}
-.deck i{display:block;font:normal clamp(24px,3.4vw,42px)/1.4 "Segoe UI Emoji",sans-serif}
-.deck .down{background:repeating-linear-gradient(45deg,#a6c9c4 0 7px,#bbd9d4 7px 14px);box-shadow:none;color:#405958}
-.choosing button{background:#ffe79d}
-aside,.box{padding:16px;border:var(--border);border-radius:20px;background:var(--paper);overflow-wrap:anywhere}
-aside p{margin:10px 0;font-size:14px}
-aside .row button{padding:9px}
-aside h3{margin:12px 0}
+.tools{flex-wrap:wrap}
 #toast{position:fixed;bottom:6%;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 20px;border-radius:15px;z-index:3;text-align:center}
-@media(max-width:850px){.board{display:flex;flex-direction:column}.board>*{width:100%}.deck{grid-template-columns:repeat(4,1fr);gap:8px}.deck button{padding:4px 0}.players{gap:6px}article{flex-basis:105px;padding:6px;font-size:14px}.tools{gap:5px}.tools button{padding:6px 8px}#game{margin:15px auto}header{margin:10px auto}.panel{padding:18px 6%}h1{font-size:40px}aside{order:-1}aside p{margin:5px 0}}
+@media(max-width:850px){header{margin:10px auto}.panel{padding:18px 6%}h1{font-size:40px}}
 @media(max-height:740px){.hero{width:66%;margin-bottom:-6%}label{margin:10px 0}.split,small{margin-top:14px}}
 #editor{width:min(600px,95%);max-height:90dvh}
 textarea{box-sizing:border-box;width:100%;border:var(--border);border-radius:12px;font:inherit;padding:10px;resize:vertical;margin-bottom:8px}
@@ -56,18 +41,6 @@ textarea{box-sizing:border-box;width:100%;border:var(--border);border-radius:12p
 #previews img,.deck img,article img{display:block;object-fit:contain;width:100%;height:58px;margin:0 auto 4px;border-radius:8px}
 #previews .remove{font-size:12px;box-shadow:none;border:none;color:#98452e}
 #hint{color:#9c3018}
-.options{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:16px 0 22px}
-.options button{padding:8px;font-size:15px}
-#game .panel{padding:18px 5%}
-.rankline{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #c4ac91;padding:8px;overflow-wrap:anywhere;text-align:left}
-.rankline strong{white-space:nowrap}
-#game .panel p{margin:12px 0}
-article em{display:block;font-style:normal;font-size:14px;color:#79420a}
-#game article{min-width:0}
-#game .box{min-width:0}
-#game .board{grid-template-columns:minmax(0,1fr) 300px}
-#game .deck{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media(max-width:850px){#game .deck{grid-template-columns:repeat(4,minmax(0,1fr))}.deck img{height:46px}}
 #connection{padding:4px 9px;color:#145746;background:#ebfff2;box-shadow:none;font-size:13px}
 #connection:before{content:"● ";color:#238263}
 #connection[data-mode=wait]{background:#ffe9a1;color:#674513}
@@ -87,46 +60,187 @@ article em{display:block;font-style:normal;font-size:14px;color:#79420a}
 .pending{max-height:28dvh}
 .pending:empty,#recentLog:empty{display:none}
 .pending .row{margin-bottom:7px}
-.playing header,.playing main,.playing #game{margin:8px auto}
-.playing .players{display:grid;grid-template-columns:repeat(var(--seats),minmax(0,1fr));margin:10px 0;gap:6px}
-.playing article{padding:5px 2px;font-size:14px;line-height:1.4}
-.playing article img{height:32px}
-.playing .progress{font-size:14px;margin:6px 0}
-.progress p{margin:0}
-.playing #game .board{gap:12px;grid-template-columns:minmax(0,1fr) minmax(314px,34%)}
-.playing aside,.playing .box{padding:12px}
-.playing aside p{font-size:16px}
-.playing #ask{margin:9px 0}
-.playing #question,.playing aside .row button{padding:6px 9px}
-.playing .deck{margin-top:12px;gap:9px}
-.playing .deck button{padding:4px 1px;line-height:1.3}
-.playing .deck i{font-size:clamp(26px,5vh,42px);line-height:1.2}
-.playing .deck img{height:clamp(32px,6vh,55px)}
-@media(max-width:850px){
- .playing main,.playing header{width:96%;margin:5px auto}
- .playing #game{margin:5px auto}
- .playing header button,.playing .tools button{padding:5px 8px;font-size:13px}
- .playing .players{grid-template-columns:repeat(min(4,var(--seats)),minmax(0,1fr));margin:7px 0;gap:4px}
- .playing article{padding:3px 1px;font-size:13px;border-radius:10px}
- .playing article .score{display:none}
- .playing article em{font-size:12px}
- .playing article img{height:24px}
- .playing .progress{font-size:12px}
- .playing .board{gap:8px}
- .playing aside,.playing .box{padding:8px;border-radius:14px}
- .playing #game .deck{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px 4px;margin-top:9px}
- .playing .deck button{font-size:12px;border-radius:9px;padding:3px 0;min-height:46px;box-shadow:0 2px var(--ink)}
- .playing .deck i{font-size:clamp(23px,6vw,32px)}
- .playing #ask{margin:6px 0}
- .playing .pending{max-height:114px}
- #recentLog{max-height:72px}
- #recentLog p{margin:0;font-size:14px}
- .entry,.event{padding:4px 1px}
- .playing #left{font-size:14px}
- .playing .tools{font-size:14px}
- .playing #guess{font-size:15px}
+/* Identity room: paper stickers and a mint checkered tablecloth. */
+body.inRoom{
+  --ink:#332c32;--sun:#ffcb54;--paper:#fffbef;--edge:#49383a;--green:#21695d;
+  background-color:#b8e3d5;
+  background-image:linear-gradient(90deg,#fff3 50%,transparent 50%),linear-gradient(#fff3 50%,transparent 50%);
+  background-size:44px 44px;
+  min-height:100dvh;
 }
-@media(max-width:335px){.playing #game .deck{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.inRoom header,.inRoom main{width:min(1140px,95%);margin:12px auto}
+.inRoom header{color:#254d47;font-size:14px}
+.inRoom #help,.inRoom #connection{font-size:13px;padding:5px 11px;border:1.5px solid #49746b;border-radius:18px;background:#fffdf0;box-shadow:none}
+.inRoom #connection[data-mode=error]{background:#ffe1df}
+#game{margin:0 auto 28px}
+#game svg{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 0 #47232217)}
+#game img{display:block;width:100%;height:100%;object-fit:contain;border-radius:8px}
+#game button{border-radius:12px;border:2px solid var(--edge);box-shadow:0 3px var(--edge);padding:7px 14px;line-height:1.5;font-size:14px}
+#game button:focus-visible{outline:3px solid #007568;outline-offset:3px}
+#game button:active:enabled{box-shadow:none}
+#game button.primary{background:var(--sun);font-size:17px;letter-spacing:.05em}
+#game button.primary:enabled:hover,#game #invite:hover{background:#ffe697}
+#game :is(#leave,#historyBtn,#reset){box-shadow:none;border:0;color:#585055;background:transparent;padding:7px}
+#game :is(#leave,#historyBtn,#reset):hover{background:#e5e0d7}
+#game .roomStrip,#game .brand,#game .options,.rankline,.rankline div{display:flex;align-items:center;gap:12px}
+.roomStrip{margin:10px 0 18px}
+.brand{font-size:26px;font-weight:900;letter-spacing:.06em}
+#game .brand svg{width:46px;height:46px;transform:rotate(-9deg)}
+.round{font-size:14px;background:#30695f;color:white;padding:4px 13px;border-radius:20px}
+.code{margin-left:auto;font-size:14px}
+.code b{font-size:20px;letter-spacing:.1em;font-variant-numeric:tabular-nums}
+#invite{background:#fff9de}
+.sheet{min-width:0;padding:20px;border:2px solid var(--edge);border-radius:24px;background:var(--paper);box-shadow:0 5px var(--edge),0 11px 0 #29453e15}
+.waiting,.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(322px,31%);gap:20px;align-items:start}
+.waiting{margin:clamp(16px,6vh,64px) auto 0;max-width:1000px;grid-template-columns:minmax(0,1.6fr) minmax(316px,1fr);align-items:stretch}
+.lineup,.setup{padding:clamp(18px,3vw,32px)}
+#game h2{font-size:22px;margin:0}
+.setup{text-align:center;background:#fff0ca;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px}
+.setup p,.solved p{font-size:14px;margin:0;color:#725a4a}
+.fan{height:112px;display:flex;align-items:center;justify-content:center}
+.fan div{background:#ffd2ba;transform:rotate(-17deg);padding:4px;width:79px;height:94px;border:2px solid;border-radius:14px;box-shadow:0 3px;margin:0 -9px}
+.fan div:nth-child(2){transform:translateY(-10px);background:#fffdf4;z-index:1}
+.fan div:last-child{transform:rotate(17deg);background:#c7ddff}
+#game .options{flex-wrap:wrap;justify-content:center}
+#game .options button{background:#fffbef;border:1px solid #a68e70;box-shadow:none;font-size:14px}
+.players{display:grid;align-items:stretch;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.lineup .players{margin-top:22px}
+.players article,.vacant{background:#fffef8;min-width:0;border:1.5px solid #826858;border-radius:17px;padding:10px 6px;text-align:center;overflow-wrap:anywhere;line-height:1.4}
+.lineup article,.vacant{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:120px}
+.vacant{border:2px dashed #dcccb6;color:#bfaa94;background:#f7efdf;font-size:25px}
+.portrait{width:50px;height:50px;display:block;flex-shrink:0}
+.person{font-size:14px;font-weight:bold;min-width:0}
+.person b{display:block;color:#5a705f;font-size:13px}
+.person small{display:inline-block;font-size:11px;margin:0 0 0 3px;color:#fff;background:#4b4139;border-radius:6px;padding:0 4px}
+.score{font-size:13px;color:#5e5145}
+.players .mine{background:#ffe49b;border-color:#6b4929}
+.playing .players{grid-template-columns:repeat(var(--seats),minmax(0,1fr));margin:0 0 18px;gap:9px}
+.playing article{display:flex;align-items:center;text-align:left;gap:7px;box-shadow:0 3px #604c45;padding:8px 10px;border:2px solid var(--edge)}
+.playing .person b{font-size:16px;color:var(--ink)}
+.playing .score{margin-left:auto;text-align:right;font-weight:bold}
+.playing .portrait{background:#e5e0ff;border-radius:50%;padding:2px}
+.playing article:nth-child(2n) .portrait{background:#fbd9c8}
+.playing article:nth-child(3n) .portrait{background:#d1f2e1}
+.playing .mine .portrait{background:#fff7d6}
+
+.box .tools{justify-content:flex-start}
+#left{margin-right:auto;font-size:18px}
+#left span{font-size:13px;color:#806758;font-weight:normal;margin-left:10px}
+#guess{width:auto;min-width:98px}
+.deck{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px;margin-top:18px}
+#game .deck button{--tone:#ffe3c4;position:relative;white-space:normal;overflow-wrap:anywhere;background:#fffef8;padding:5px 1px 6px;border:1.6px solid #755747;box-shadow:0 3px #ac8d73;transition:background .15s,transform .15s;isolation:isolate;font-size:15px}
+#game .deck button:nth-child(5n+2){--tone:#d5e9ff}
+#game .deck button:nth-child(5n+3){--tone:#f9d9e2}
+#game .deck button:nth-child(5n+4){--tone:#dcf1cd}
+#game .deck button:nth-child(5n){--tone:#e7e0ff}
+#game .deck :is(svg,img),.deck i{height:clamp(44px,7.6vh,74px);display:block;width:100%;margin:0 auto 1px}
+#game .deck button:before{content:"";position:absolute;width:52%;height:51%;top:12%;left:24%;border-radius:50%;background:var(--tone);z-index:-1;transform:rotate(-15deg)}
+#game .deck .down{background:repeating-linear-gradient(135deg,#dce7e2 0 6px,#cfddd7 6px 12px);color:#5f736e;box-shadow:inset 0 2px #98b1a7;border-color:#84988c}
+#game .deck .down:before{display:none}
+.deck i{display:grid;place-content:center;font-size:25px;font-style:normal}
+#game .deck.choosing button:not(.down),#game .deck button:hover:enabled{background:#fff2bc;border-color:#995421;box-shadow:0 3px #935627}
+#game .deck.choosing button:not(.down){outline:2px solid #ffb742}
+#game .deck button:active:enabled{box-shadow:none}
+.progress{font-size:13px;color:#33584b;margin-top:16px;justify-content:flex-start}
+#game #end{background:#fffaf0;font-size:13px;padding:4px 10px}
+#game aside{background:#fffdf7;overflow-wrap:anywhere}
+aside .tools b{font-size:19px}
+#game #historyBtn{color:#29695c}
+#ask{gap:6px;margin:14px 0}
+#question{border:1.5px solid #ccbaa7;background:#fffaf1;padding:10px;border-radius:12px}
+#game #ask button{color:white;background:#317769;padding:9px 14px}
+.notice,.reply{padding:10px;background:#fff0bf;border-radius:12px;margin:9px 0}
+.reply b{font-size:13px;color:#73522e}
+.reply p{font-weight:bold;margin:5px 0 10px}
+.reply .row{gap:6px}
+#game .reply button{flex:1;padding:5px 1px;background:white}
+#game .reply button:first-child{background:#b7eccd}
+#game .reply button:nth-child(2){background:#ffc8b7}
+.quiet,.solved{text-align:center;padding:26px 0;color:#755f50;font-size:14px;border-top:1px dashed #d5beaa}
+.quiet strong{display:block;font-size:16px;color:#4a4138;margin:7px 0 3px}
+#game .quiet svg{height:70px;transform:rotate(-7deg)}
+.solved{border:0;padding:50px 0}
+#game .solved svg{height:104px;margin-bottom:10px}
+#game .results h2{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+#game .results svg,#game .rankline img{height:46px;width:46px;flex-shrink:0}
+.rankline{padding:10px 8px;border-bottom:1px dashed #d1baa2;font-size:14px}
+.rankline[data-rank="1"]{background:#ffedb8;border-radius:14px;border:none}
+.rankline div{flex:1;min-width:0;font-weight:bold;overflow-wrap:anywhere}
+.rankline b{display:block;font-size:13px;color:#705e51}
+.rankline em{font-weight:900;color:#156255;font-style:normal}
+@media(min-width:851px) and (max-height:790px){
+ .inRoom main,.inRoom header{margin:6px auto}
+ .roomStrip,.playing .players{margin:6px 0 12px}
+ .playing .sheet{padding:12px}
+ .deck{margin-top:12px;gap:9px}
+ #game .deck :is(svg,img),.deck i{height:clamp(38px,6.3vh,50px)}
+ #game .deck button{padding:3px 0;font-size:14px}
+}
+@media(max-width:1050px){
+ .playing .players{grid-template-columns:repeat(min(var(--seats),4),minmax(0,1fr))}
+ .playing article{padding:6px}
+}
+@media(min-width:1051px){
+ .playing .players:has(article:nth-child(6)) article{display:grid;grid-template-columns:38px minmax(0,1fr);align-content:center;padding:6px;gap:3px;text-align:center}
+ .playing .players:has(article:nth-child(6)) .portrait{width:38px;height:38px}
+ .playing .players:has(article:nth-child(6)) .score{grid-column:1/-1;width:100%;text-align:center}
+}
+
+@media(max-width:850px){
+ .inRoom main,.inRoom header{width:96%;margin:7px auto}
+ .inRoom header{gap:4px}
+ .inRoom #help,.inRoom #connection{font-size:12px;padding:5px 8px}
+ .brand strong{display:none}
+ #game .brand svg{width:32px;height:32px}
+ #game .roomStrip{gap:6px;margin:8px 0 12px}
+ #game .roomStrip button,.round{padding:5px 7px;font-size:12px}
+ .code{font-size:12px}
+ .code b{font-size:15px;letter-spacing:.03em}
+ .board,.waiting{grid-template-columns:100%;gap:13px}
+ .waiting{margin-top:16px;max-width:580px}
+ .lineup,.setup{padding:15px}
+ .lineup .players{gap:5px;margin-top:14px}
+ .lineup article,.vacant{min-height:85px;padding:4px 1px}
+ .person,.person b,.score{font-size:12px}
+ .setup{gap:12px}
+ .fan{height:75px;margin-top:8px}
+ .fan div{width:65px;height:72px}
+ .portrait{width:34px;height:34px}
+ .playing .players{gap:5px;margin:8px 0 11px}
+ .playing article{padding:4px 2px;flex-direction:column;border-radius:13px;gap:1px;text-align:center;line-height:1.25}
+ .playing .score{margin:0;font-size:11px}
+ .playing .players:has(article:nth-child(5)) .portrait{width:26px;height:26px}
+ .playing .players:has(article:nth-child(5)) article{padding-block:2px}
+ .playing .person b{font-size:13px}
+ .person small{font-size:10px;padding:0 2px}
+ .playing .sheet{border-radius:17px;padding:9px;box-shadow:0 3px var(--edge)}
+ .deck{gap:8px 5px;margin-top:11px}
+ #game .deck button{font-size:12px;padding:3px 0;line-height:1.3;border-radius:10px;box-shadow:0 2px #ac8d73}
+ #game .deck :is(svg,img),.deck i{height:clamp(29px,8.7vw,50px)}
+ #game button,#game button.primary{font-size:14px;padding:6px 9px}
+ #left{font-size:15px}
+ #left span{margin-left:4px;font-size:12px}
+ #guess{min-width:68px}
+ #game .tools{gap:4px}
+ .board aside{order:-1}
+ aside .tools b{font-size:16px}
+ #ask{margin:5px 0}
+ #question{padding:6px 8px}
+ #game #historyBtn{font-size:13px;padding:2px 4px}
+ #game #ask button{padding:6px 12px}
+ #recentLog{max-height:69px}
+ .quiet{display:none}
+ .pending{max-height:128px}
+ .entry,.event{padding:5px 0}
+ .progress{font-size:12px}
+ .rankline,.rankline div{gap:6px;font-size:13px}
+ #game .rankline svg,#game .rankline img{width:34px;height:34px}
+}
+@media(max-width:360px){
+ #game .brand,#left span{display:none}
+ #game .deck button{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){#game button{transition:none}}
 
 /* Four-player walkthrough */
 #help{background:#ffda7b}
