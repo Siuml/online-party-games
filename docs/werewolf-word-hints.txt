@@ -1,0 +1,12 @@
+2026-12-29T21:41:32+08:00 | P2-03 相关子项：无天使局的内置词库与双提示 | 141eb61
+
+状态：功能实现和本地验证完成。P2-03 的 Excel 导入等其他设想不属于本次任务。
+新增 backend/auth-demo/werewolf-words.js、cloudflare/scripts/test-werewolf-words.mjs 和本记录。
+修改 backend/auth-demo/werewolf-routes.js、cloudflare/src/lib/werewolf-rules.js、cloudflare/src/routes/werewolf.js。
+
+两套后端共用 64 组题，覆盖日常、美食、二次元、中外名著、游戏、运动与文艺、自然与动物、科技地理与出行。无天使时先抽一组身份词，再从该组的两个提示池各独立抽一条共同提示，仅随白板的私有身份信息发放。无狼人时不发狼人词；有天使时由天使按原规则设词。不需要迁移数据库。
+
+二次元参考萌娘百科的《轻音少女》《孤独摇滚！》《葬送的芙莉莲》《间谍过家家》《魔卡少女樱》《CLANNAD》《名侦探柯南》《少女乐队的呐喊》相关作品与角色词条。提示词为自行编写的共同特征。
+
+验证：node cloudflare/scripts/test-werewolf-words.mjs 全量检查 64 组的 256 种提示组合；Cloudflare Worker 和本地 Express 各通过三种配置的发词测试，验证公开房间不返回秘密词、提示随题固定，Worker 无席位凭证不能读取他人提示。node backend/auth-demo/qa/run_rules_v2.mjs 既有规则回归 10/10 通过。
+未测试（Not Tested）：正式站与浏览器界面联测；本次仅执行本地接口和规则验证。未部署、未推送。
