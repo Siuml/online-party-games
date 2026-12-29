@@ -348,7 +348,7 @@
         <svg class="ww-card-corner br"><use href="#icon-card-corner"/></svg>
         <h2 class="ww-section-title">调阅案卷 · 加入房间</h2>
         <label>房间号 <input id="ww-join-code" type="text" placeholder="6位房间号" maxlength="6" style="text-transform:uppercase;letter-spacing:4px;font-size:1.25rem;text-align:center"/></label>
-        <label>你的昵称 <input id="ww-join-name" type="text" placeholder="例如：华生医生" maxlength="20"/></label>
+        <label>你的昵称 <input id="ww-join-name" type="text" placeholder="重进请填原昵称" maxlength="20"/></label>
         <div class="ww-wax-action">
           <svg class="ww-scroll left"><use href="#icon-scroll-left"/></svg>
           <button id="ww-btn-join-room" class="ww-wax-btn">加入房间</button>
@@ -403,6 +403,14 @@
           <ul id="ww-member-list" class="ww-roster-grid"></ul>
 
           <div id="ww-waiting-host-controls" style="display:none">
+            <details id="ww-config" class="ww-sub-card">
+              <summary>调整人数与身份</summary>
+              <label>狼人 <input type="number" id="ww-set-wolf" required min="0" max="49"></label>
+              <label>平民 <input type="number" id="ww-set-civilian" required min="1" max="99"></label>
+              <label>天使 <select id="ww-set-angel"><option>0</option><option>1</option></select></label>
+              <p>白板固定 1 人 · 合计 <strong id="ww-set-total"></strong> 人</p>
+              <button class="ww-parchment-btn" id="ww-save-config">保存人数</button>
+            </details>
             <p class="ww-waiting-hint">需要 <strong id="ww-waiting-needed">5</strong> 人（当前 <strong id="ww-waiting-current">0</strong> 人）</p>
             <div class="ww-wax-action">
               <svg class="ww-scroll left"><use href="#icon-scroll-left"/></svg>
@@ -417,6 +425,13 @@
         <div id="ww-game-area" style="display:none">
           <div class="ww-sub-card ww-phase-card">
             <span class="ww-phase-badge" id="ww-phase-badge">讨论</span>
+            <div id="ww-final" hidden>
+              <p class="ww-result-text" id="ww-result-text"></p>
+              <div id="ww-final-host" hidden>
+                <button class="ww-parchment-btn" id="ww-replay">再来一盘</button>
+                <button class="ww-parchment-btn" id="ww-end">结束游戏</button>
+              </div>
+            </div>
             <div class="ww-phase-timer" id="ww-phase-timer">3:00</div>
             <p class="ww-phase-desc" id="ww-phase-desc"></p>
             <p class="ww-round-info">第 <span id="ww-round-num">1</span> 轮</p>
@@ -446,8 +461,9 @@
 
           <div class="ww-sub-card" id="ww-vote-area" style="display:none">
             <h2>投票</h2>
-            <p class="ww-vote-hint">选择要投票出局的玩家（不能投自己）</p>
+            <p class="ww-vote-hint">选中后请确认，未确认视为弃票</p>
             <div id="ww-vote-targets" class="ww-vote-targets"></div>
+            <button id="ww-confirm-vote" class="ww-parchment-btn" disabled>确认投票</button>
             <div id="ww-vote-msg" class="ww-msg"></div>
           </div>
 
@@ -483,8 +499,6 @@
           </div>
 
           <div class="ww-sub-card" id="ww-result-card" style="display:none">
-            <h2>游戏结束</h2>
-            <p class="ww-result-text" id="ww-result-text"></p>
             <div id="ww-all-roles"></div>
           </div>
         </div>
@@ -494,6 +508,6 @@
 
   <footer class="ww-footer"><p>NOCTURNE ARCHIVE · 每人仅可阅览自身机密档案</p></footer>
 </div>
-<script src="werewolf.js"></script>
+<script src="werewolf.js?v=seats2"></script>
 </body>
 </html>

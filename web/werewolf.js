@@ -117,16 +117,40 @@ WW("ww-btn-join-room").onclick = async () => {
   const name = WW("ww-join-name").value.trim();
   if (!code||code.length<4) { WW("ww-join-msg").textContent = "请输入有效房间号"; WW("ww-join-msg").className = "ww-msg err"; return; }
   if (!name) { WW("ww-join-msg").textContent = "请输入昵称"; WW("ww-join-msg").className = "ww-msg err"; return; }
+  WW("ww-btn-join-room").disabled=true;
   WW("ww-join-msg").textContent = "加入中..."; WW("ww-join-msg").className = "ww-msg";
   try {
     const r = await fetch("/api/werewolf/rooms/"+code+"/join", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name}) });
     const d = await r.json(); if (!r.ok) throw new Error(d.message||"加入失败");
     enterRoom(d.room_code, name, false);
-  } catch(e) { WW("ww-join-msg").textContent = e.message; WW("ww-join-msg").className = "ww-msg err"; }
+  } catch(e) { WW("ww-join-msg").textContent = e.message; WW("ww-join-msg").className = "ww-msg err"; } finally { WW("ww-btn-join-room").disabled=false; }
 };
 
 // ====== Enter/Leave ======
-function enterRoom(code, name, isHost) {
+const savedRoomKey = "ww_room_v1";
+let pendingRefresh;
+function resetRoom() {
+  WW("ww-word-modal").style.display="none";
+  pendingRefresh?.abort();
+  stopPolling();
+  stopCountdown();
+  try {
+    sessionStorage.removeItem(savedRoomKey);
+    const saved = JSON.parse(localStorage.getItem(savedRoomKey));
+    if (saved?.code === S.roomCode && saved.name === S.myName) localStorage.removeItem(savedRoomKey);
+  } catch {}
+  S.roomCode = S.myName = S.roomData = S.meData = null;
+  showView("home");
+}
+function enterRoom(code, name, isHost, restoring = false) {
+  try { sessionStorage.setItem(savedRoomKey, JSON.stringify({code,name})); } catch {}
+  try { localStorage.setItem(savedRoomKey, JSON.stringify({code,name})); } catch {}
+  S.voteKey=null; S.configKey=null; WW("ww-config").open=false;
+  lastPhase = null;
+  lastNightRound = 0;
+  S.roomData = null;
+  WW("ww-room-code-display").textContent = code;
+  WW("ww-room-title").textContent = "正在连接…";
   S.roomCode = code; S.myName = name; S.isHost = isHost;
   S.myRole = null; S.myWord = null; S.meData = null; S.votedTarget = null;
   S.nightActed = false; S.nightResultShown = false; S.wordsSubmitted = false;
@@ -135,37 +159,69 @@ function enterRoom(code, name, isHost) {
   const profileName = WW("ww-profile-name");
   if (profileName) profileName.textContent = name;
   showView("room"); refresh(); startPolling();
-  toast("✅ 加入房间 "+code, "success");
+  if (!restoring) toast("✅ 加入房间 "+code, "success");
 }
 WW("ww-btn-leave").onclick = async () => {
+  const phase=S.roomData?.room.phase;
+  if (!phase || (!S.isHost && !["waiting","finished"].includes(phase))) return resetRoom();
+  if(S.isHost && phase!=="waiting" && !confirm("房主离开将解散房间，确定结束游戏？"))return;
   const code = S.roomCode; const name = S.myName;
   try {
     if (code && name) {
-      const r = await fetch("/api/werewolf/rooms/"+code+"/leave", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name}) });
+      const r = await fetch("/api/werewolf/rooms/"+code+"/leave", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name,phase}) });
       const d = await r.json();
       if (!r.ok) { toast(d.message || "Leave failed", "err"); return; }
     }
   } catch(e) { toast("Leave failed", "err"); return; }
-  stopPolling(); stopCountdown(); S.roomCode = null; S.myName = null; showView("home");
+  resetRoom();
 };
 
 // ====== Polling ======
 function startPolling() { stopPolling(); S.pollTimer = setInterval(refresh, 2000); }
 function stopPolling() { if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } }
 
-async function refresh() {
-  if (!S.roomCode) return;
+async function refresh(force = false) {
+  if (!S.roomCode || (pendingRefresh && !force)) return;
+  pendingRefresh?.abort();
+  const request = pendingRefresh = new AbortController();
+  const timeout = setTimeout(() => request.abort(), 9000);
+  const url = "/api/werewolf/rooms/" + encodeURIComponent(S.roomCode);
+  const options = {signal:request.signal, cache:"no-store"};
   try {
-    const [r1, r2] = await Promise.all([
-      fetch("/api/werewolf/rooms/"+S.roomCode),
-      fetch("/api/werewolf/rooms/"+S.roomCode+"/me?name="+encodeURIComponent(S.myName))
+    const [roomRes, meRes] = await Promise.all([
+      fetch(url, options), fetch(url+"/me?name="+encodeURIComponent(S.myName), options)
     ]);
-    if (!r1.ok) { toast("房间失效","err"); stopPolling(); return; }
-    S.roomData = await r1.json();
-    if (r2.ok) { const md = await r2.json(); S.meData = md.me; S.myRole = md.me?.role; S.myWord = md.me?.word; }
+    if (request.signal.aborted) return;
+    if (meRes.status === 403) {
+      resetRoom();
+      toast("请使用原浏览器重新加入","err");
+      return;
+    }
+    if (roomRes.status === 404 || meRes.status === 404) {
+      resetRoom(); toast("房间或席位已失效","err"); return;
+    }
+    if (!roomRes.ok || !meRes.ok) throw new Error("retry");
+    const [data, personal] = await Promise.all([roomRes.json(), meRes.json()]);
+    if (request.signal.aborted || !personal.me) return;
+    if (personal.phase && (personal.phase !== data.room.phase || personal.round_num !== data.room.round_num)) return;
+    S.roomData = data;
+    const me = S.meData = personal.me;
+    S.myRole = me.role;
+    S.myWord = me.word;
+    S.isHost = me.is_host;
+    WW("ww-btn-leave").textContent = S.isHost || ["waiting","finished"].includes(data.room.phase) ? "离开" : "暂离";
+    S.votedTarget = me.voted_target ?? null;
+    S.nightActed = Boolean(me.night_acted);
     render();
-  } catch(e) {}
+  } catch (error) {
+    if (pendingRefresh === request && S.roomCode) WW("ww-room-title").textContent = "连接中断，正在重试…";
+  } finally {
+    clearTimeout(timeout);
+    if (pendingRefresh === request) pendingRefresh = null;
+  }
 }
+window.addEventListener("online", () => refresh(true));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(true); });
 
 // ====== Render ======
 function render() {
@@ -179,6 +235,16 @@ function render() {
   WW("ww-waiting-area").style.display = running?"none":"block";
   WW("ww-game-area").style.display = running?"block":"none";
 
+  if(phase!=="setup") WW("ww-word-modal").style.display="none";
+  if(phase!=="voting" && phase!=="voting2") S.voteKey=null;
+  if(!running && lastPhase!==null){
+    stopCountdown();
+    S.wordsSubmitted=false;
+    S.nightResultShown=false;
+    lastPhase=null;lastNightRound=0;
+    ["ww-word-wolf","ww-word-civilian","ww-word-blank","ww-guess-wolf","ww-guess-civilian"].forEach(id=>{if(WW(id))WW(id).value=""});
+    WW("ww-start-msg").textContent="";
+  }
   if (running) renderGame(room, players, me);
   else renderLobby(room, players, me);
 
@@ -227,7 +293,16 @@ function renderLobby(room, players, me) {
 
   // Host: show start button
   WW("ww-waiting-host-controls").style.display = S.isHost?"block":"none";
-  if (S.isHost) WW("ww-btn-start").disabled = count < total;
+  if(room.phase!=="waiting") WW("ww-waiting-host-controls").style.display="none";
+  if (S.isHost) {
+    WW("ww-btn-start").disabled = count !== total || room.phase!=="waiting";
+    const key=[room.code,room.wolf_count,room.civilian_count,room.angel_count].join(":");
+    if(S.configKey!==key){
+      S.configKey=key;
+      for(const role of settings) WW("ww-set-"+role).value=room[role+"_count"];
+      updateCapacity();
+    }
+  }
 
   // Setup phase: show word modal to word-setter
   if (room.phase === "setup" && me?.is_word_setter && !S.wordsSubmitted) {
@@ -254,11 +329,15 @@ function renderGame(room, players, me) {
   WW("ww-phase-badge").textContent = phaseNames[phase]||phase;
   WW("ww-phase-desc").textContent = phaseDescs[phase]||"";
   WW("ww-round-num").textContent = round;
+  WW("ww-final").hidden=phase!=="finished";
+  WW("ww-final-host").hidden=!S.isHost;
+  WW("ww-phase-timer").style.display=phase==="finished"?"none":"";
+  WW("ww-phase-desc").style.display=phase==="finished"?"none":"";
   updateCountdown(phase, room.phase_remaining||0);
 
   // Phase change detection
   if (lastPhase==="night" && phase!=="night" && phase!=="finished") showNightResult();
-  if (phase==="night" && round!==lastNightRound) { S.nightActed=false; S.nightResultShown=false; lastNightRound=round; }
+  if (phase==="night" && round!==lastNightRound) { S.nightResultShown=false; lastNightRound=round; }
   lastPhase = phase;
 
   // Player list - only show roles the server reveals
@@ -390,32 +469,93 @@ async function advancePhase() {
   } catch(e) {}
 }
 
-function renderVoteTargets(players) {
-  const c = WW("ww-vote-targets"); c.innerHTML = "";
-  const alive = players.filter(p=>p.alive&&p.name!==S.myName);
-  if (!alive.length) { c.innerHTML="<p style='color:var(--ww-dim)'>没有可投票目标</p>"; return; }
-  alive.forEach(p => {
-    const b = document.createElement("button");
-    b.className = "ww-vote-btn"+(S.votedTarget===p.name?" voted":"");
-    b.textContent = p.name;
-    b.onclick = async () => {
-      try {
-        const r = await fetch("/api/werewolf/rooms/"+S.roomCode+"/vote", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:S.myName,target:p.name})});
-        const d = await r.json(); if (!r.ok) throw new Error(d.message);
-        S.votedTarget = p.name; WW("ww-vote-msg").textContent="已投票: "+p.name; WW("ww-vote-msg").className="ww-msg ok";
-        renderVoteTargets(players);
-      } catch(e) { WW("ww-vote-msg").textContent=e.message; WW("ww-vote-msg").className="ww-msg err"; }
-    };
-    c.appendChild(b);
+const settings=["wolf","civilian","angel"];
+function escapeName(name){
+  const node=document.createElement("span");
+  node.textContent=name;
+  return node.innerHTML;
+}
+async function roomAction(action,body={}){
+  const code=S.roomCode;
+  const r=await fetch("/api/werewolf/rooms/"+code+"/"+action,{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name:S.myName,...body})
   });
+  const data=await r.json();
+  if(!r.ok)throw Error(data.message||"操作失败");
+  if(S.roomCode===code)await refresh(true);
+}
+function updateCapacity(){
+  const total=settings.reduce((n,r)=>n+Number(WW("ww-set-"+r).value),1);
+  WW("ww-set-total").textContent=total;
+}
+for(const role of settings)WW("ww-set-"+role).oninput=updateCapacity;
+WW("ww-save-config").onclick=async()=>{
+  const body={blank_count:1};
+  for(const role of settings){
+    const input=WW("ww-set-"+role);
+    if(!input.reportValidity())return;
+    body[role+"_count"]=Number(input.value);
+  }
+  try{
+    await roomAction("config",body);
+    WW("ww-config").open=false;
+    toast("人数已更新","success");
+  }catch(e){toast(e.message,"err")}
+};
+WW("ww-replay").onclick=()=>roomAction("replay").catch(e=>toast(e.message,"err"));
+WW("ww-end").onclick=()=>WW("ww-btn-leave").click();
+
+function renderVoteTargets(players){
+  const room=S.roomData.room;
+  const key=[room.code,room.round_num,room.phase,room.phase_started_at].join(":");
+  if(S.voteKey!==key){
+    S.voteKey=key;S.choice=null;S.sendingVote=false;
+  }
+  const targets=WW("ww-vote-targets");
+  targets.replaceChildren();
+  const confirmed=S.votedTarget;
+  for(const p of players.filter(p=>p.alive && p.name!==S.myName)){
+    const button=document.createElement("button");
+    const selected=(confirmed||S.choice)===p.name;
+    button.textContent=p.name;
+    button.className="ww-vote-btn"+(selected?" voted":"");
+    button.setAttribute("aria-pressed",String(selected));
+    button.disabled=!!confirmed||S.sendingVote;
+    button.onclick=()=>{
+      S.choice=selected?null:p.name;
+      renderVoteTargets(players);
+    };
+    targets.append(button);
+  }
+  const confirm=WW("ww-confirm-vote");
+  confirm.disabled=!S.choice||!!confirmed||S.sendingVote;
+  confirm.textContent=confirmed?"已确认":S.sendingVote?"提交中…":"确认投票";
+  WW("ww-vote-msg").textContent=confirmed?"已投票："+confirmed:S.choice?"待确认："+S.choice:"未确认则不投票";
+  confirm.onclick=async()=>{
+    if(confirm.disabled)return;
+    S.sendingVote=true;
+    renderVoteTargets(players);
+    try{
+      await roomAction("vote",{target:S.choice,phase:room.phase,round:room.round_num,started:room.phase_started_at});
+    }catch(e){toast(e.message,"err")}
+    finally{
+      if(S.voteKey===key && S.roomData){
+        S.sendingVote=false;
+        renderVoteTargets(S.roomData.players);
+      }
+    }
+  };
 }
 
 function renderNightTargets(players) {
   const sel = WW("ww-kill-target");
+  const chosen = sel.value;
   sel.innerHTML = '<option value="">选择目标...</option>';
   players.filter(p=>p.alive&&p.name!==S.myName).forEach(p => { const o=document.createElement("option"); o.value=p.name; o.textContent=p.name; sel.appendChild(o); });
+  if (chosen && !S.nightActed) sel.value = chosen;
   if (S.nightActed) { sel.disabled=true; WW("ww-btn-kill").disabled=true; WW("ww-night-msg").textContent="已行动"; WW("ww-night-msg").className="ww-msg ok"; }
-  else { sel.disabled=false; WW("ww-btn-kill").disabled=false; }
+  else { WW("ww-night-msg").textContent=""; sel.disabled=false; WW("ww-btn-kill").disabled=false; }
 }
 
 WW("ww-btn-kill").onclick = async () => {
@@ -508,7 +648,7 @@ function renderRoleRows(elId, rows, roleNames) {
   const el = WW(elId); if (!el) return;
   if (!Array.isArray(rows) || !rows.length) { el.innerHTML = ""; return; }
   el.innerHTML = "<h3>所有身份：</h3>" + rows.map(p =>
-    '<div class="ww-all-role-row"><span>'+p.name+'</span><span>'+(roleNames[p.role]||p.role)+'</span></div>'
+    '<div class="ww-all-role-row"><span>'+escapeName(p.name)+'</span><span>'+(roleNames[p.role]||p.role)+'</span></div>'
   ).join("");
 }
 
@@ -520,11 +660,16 @@ function renderResult(room, me) {
 
   renderRoleRows("ww-all-roles", me?.all_roles || null, roleNames);
   ["ww-vote-area","ww-night-area","ww-guess-area","ww-discussion-actions","ww-night-result"].forEach(id => WW(id).style.display="none");
-  stopPolling();
+  stopCountdown();
 }
 
 // ====== Keyboard ======
-WW("ww-join-code").onkeydown = (e) => { if(e.key==="Enter") WW("ww-btn-join-room").click(); };
+for(const id of ["ww-join-code","ww-join-name"]) WW(id).onkeydown=e=>{
+  if(e.key!=="Enter"||e.isComposing||e.repeat)return;
+  e.preventDefault();
+  if(id==="ww-join-code"&&!WW("ww-join-name").value.trim())WW("ww-join-name").focus();
+  else WW("ww-btn-join-room").click();
+};
 ["ww-word-wolf","ww-word-civilian","ww-word-blank"].forEach((id,i) => {
   const el = WW(id);
   if (!el) return;
@@ -534,3 +679,8 @@ WW("ww-join-code").onkeydown = (e) => { if(e.key==="Enter") WW("ww-btn-join-room
 // ====== Init ======
 showView("home");
 console.log("🐺 Werewolf v2 ready");
+
+try {
+  const saved = JSON.parse(sessionStorage.getItem(savedRoomKey) || localStorage.getItem(savedRoomKey));
+  if (saved?.code && saved?.name) enterRoom(saved.code, saved.name, false, true);
+} catch {}

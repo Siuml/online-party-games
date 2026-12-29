@@ -1,3 +1,4 @@
+import { shuffled } from "./shuffle.js";
 // Pure werewolf rules helpers (aligned with docs/code_artifact.md)
 
 export const BUILTIN_WORD_BANK = [
@@ -84,13 +85,16 @@ export function parseSpeakOrder(room) {
 }
 
 export function buildSpeakOrderFromPlayers(players) {
-  const shuffled = players.map(p => p.name).sort(() => Math.random() - 0.5);
-  const firstBlank = shuffled.findIndex(n => players.find(p => p.name === n)?.role === "blank");
-  const firstNonBlank = shuffled.findIndex(n => players.find(p => p.name === n)?.role !== "blank");
-  if (firstBlank === 0 && firstNonBlank > 0) {
-    [shuffled[0], shuffled[firstNonBlank]] = [shuffled[firstNonBlank], shuffled[0]];
+  const order = shuffled(players);
+  // Keep the blank out of the opening seat without favoring seat two.
+  if (order[0]?.role === "blank") {
+    const eligible = order.map((p, i) => p.role === "blank" ? -1 : i).filter(i => i >= 0);
+    if (eligible.length) {
+      const j = eligible[Math.floor(Math.random() * eligible.length)];
+      [order[0], order[j]] = [order[j], order[0]];
+    }
   }
-  return shuffled;
+  return order.map(p => p.name);
 }
 
 export function firstAliveInOrder(order, players) {

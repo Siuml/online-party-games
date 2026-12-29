@@ -1,3 +1,71 @@
+import { getCookie, setCookie } from "hono/cookie";
+
+async function digestSeat(value) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2,"0")).join("");
+}
+
+function rememberSeat(c, id, token) {
+  setCookie(c, "ww_seat_" + id, token, {
+    path: "/api/werewolf/rooms", httpOnly: true, sameSite: "Strict",
+    secure: new URL(c.req.url).protocol === "https:", maxAge: 7 * 86400
+  });
+}
+
+async function ownsSeat(c, player) {
+  const token = getCookie(c, "ww_seat_" + player.id);
+  return !!token && player.seat_hash === await digestSeat(token);
+}
+
+async function requireSeat(c, next) {
+  if (c.req.path.split("/").length===5 || c.req.path.endsWith("/join") || c.req.path.endsWith("/advance-phase")) return next();
+  const name = c.req.method === "GET" ? c.req.query("name") : (await c.req.json().catch(()=>null))?.name;
+  if (typeof name !== "string" || !name.trim()) return c.json({ok:false,message:"请输入昵称"},400);
+  const player = await c.env.DB.prepare(`SELECT p.id,p.seat_hash FROM ww_players p
+    JOIN ww_rooms r ON r.id=p.room_id WHERE r.code=? AND p.name=?`)
+    .bind(c.req.param("code"), name).first();
+  if (!player) return c.json({ok:false,message:"房间或席位不存在"},404);
+  if (player.seat_hash && !(await ownsSeat(c,player))) {
+    return c.json({ok:false,message:"请使用原浏览器重新加入"},403);
+  }
+  c.set("seatId", player.id);
+  return next();
+}
+
+function registerRoomControls(app) {
+  app.post("/api/werewolf/rooms/:code/config", async c=>{
+    const {wolf_count:w, civilian_count:v, angel_count:a, blank_count:b}=await c.req.json();
+    const error=validateRoleConfig(w,v,a,b);
+    if(error || w+v+a+b>100) return c.json({ok:false,message:error||"人数过多"},400);
+    const update=await c.env.DB.prepare(`UPDATE ww_rooms SET wolf_count=?,civilian_count=?,angel_count=?,blank_count=?
+      WHERE code=? AND phase='waiting'
+      AND EXISTS(SELECT 1 FROM ww_players WHERE room_id=ww_rooms.id AND id=? AND is_host=1)
+      AND (SELECT COUNT(*) FROM ww_players WHERE room_id=ww_rooms.id)<=?`)
+      .bind(w,v,a,b,c.req.param("code"),c.get("seatId"),w+v+a+b).run();
+    if(!update.meta.changes) return c.json({ok:false,message:"仅房主可在等待时修改，人数不能少于已入座人数"},409);
+    return c.json({ok:true});
+  });
+
+  app.post("/api/werewolf/rooms/:code/replay", async c=>{
+    const db=c.env.DB;
+    const guard=`SELECT id FROM ww_rooms r WHERE code=? AND phase='finished'
+      AND EXISTS(SELECT 1 FROM ww_players WHERE room_id=r.id AND id=? AND is_host=1)`;
+    const query=sql=>db.prepare(sql).bind(c.req.param("code"),c.get("seatId"));
+    const results=await db.batch([
+      query(`DELETE FROM ww_votes WHERE room_id IN (${guard})`),
+      query(`DELETE FROM ww_night_actions WHERE room_id IN (${guard})`),
+      query(`UPDATE ww_players SET role=NULL,alive=1,can_see_roles=0 WHERE room_id IN (${guard})`),
+      query(`UPDATE ww_rooms SET phase='waiting',round_num=0,winner=NULL,
+        phase_started_at=NULL,phase_duration=0,last_consumed_phase_key='',
+        wolf_word='',civilian_word='',civilian_hint='',blank_hint='',pending_blank_name='',
+        current_speaker='',speak_round=0,speak_order_json='' WHERE id IN (${guard})`)
+    ]);
+    if(!results[3].meta.changes) return c.json({ok:false,message:"只有房主可在结算后再来一盘"},409);
+    return c.json({ok:true});
+  });
+}
+
+import { shuffled } from "../lib/shuffle.js";
 // Werewolf Game Routes v2 for Cloudflare Workers + D1
 // Rules authority: docs/code_artifact.md
 import {
@@ -179,6 +247,8 @@ async function handlePhaseAdvance(room, db) {
 }
 
 export function registerWerewolfRoutes(app) {
+  app.use("/api/werewolf/rooms/:code/*",requireSeat);
+  registerRoomControls(app);
   // ====== Create Room ======
   app.post("/api/werewolf/rooms", async (c) => {
     try {
@@ -200,12 +270,14 @@ export function registerWerewolfRoutes(app) {
       }
 
       const host = String(host_name).trim();
-      await db.batch([
+      const token=crypto.randomUUID();
+      const created=await db.batch([
         db.prepare(
           "INSERT INTO ww_rooms (id, code, name, host_name, wolf_count, civilian_count, angel_count, blank_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         ).bind(roomId, code, String(room_name || "").trim(), host, wc, cc, ac, bc),
-        db.prepare("INSERT INTO ww_players (room_id, name, is_host) VALUES (?, ?, 1)").bind(roomId, host)
+        db.prepare("INSERT INTO ww_players (room_id, name, is_host, seat_hash) VALUES (?, ?, 1, ?)").bind(roomId, host, await digestSeat(token))
       ]);
+      rememberSeat(c,created[1].meta.last_row_id,token);
 
       return c.json({
         ok: true,
@@ -319,7 +391,16 @@ export function registerWerewolfRoutes(app) {
         }
       }
 
-      return c.json({ ok: true, me });
+      if (phase === "voting" || phase === "voting2") {
+        const vote = await db.prepare("SELECT target FROM ww_votes WHERE room_id = ? AND round_num = ? AND voter = ?")
+          .bind(room.id, room.round_num, name).first();
+        me.voted_target = vote?.target ?? null;
+      }
+      if (me.can_night_act) {
+        me.night_acted = Boolean(await db.prepare("SELECT 1 FROM ww_night_actions WHERE room_id = ? AND round_num = ? AND actor = ?")
+          .bind(room.id, room.round_num, name).first());
+      }
+      return c.json({ ok: true, me, phase, round_num: room.round_num });
     } catch (e) {
       console.error(JSON.stringify({ event: "ww_me_error", error: e.message }));
       return c.json({ ok: false, message: "服务器错误" }, 500);
@@ -336,18 +417,27 @@ export function registerWerewolfRoutes(app) {
       const db = c.env.DB;
       const room = await db.prepare("SELECT * FROM ww_rooms WHERE code = ?").bind(c.req.param("code")).first();
       if (!room) return c.json({ ok: false, message: "房间不存在" }, 404);
-      if (room.phase && room.phase !== "waiting") return c.json({ ok: false, message: "游戏已开始" }, 400);
-
       const memberName = String(name).trim();
-      const existing = await db.prepare("SELECT id FROM ww_players WHERE room_id = ? AND name = ?").bind(room.id, memberName).first();
-      if (existing) return c.json({ ok: false, message: "昵称已被使用" }, 409);
-
-      const totalRoles = room.wolf_count + room.civilian_count + room.angel_count + room.blank_count;
-      const cnt = await db.prepare("SELECT COUNT(*) as cnt FROM ww_players WHERE room_id = ?").bind(room.id).first();
-      if ((cnt?.cnt || 0) >= totalRoles) return c.json({ ok: false, message: "房间人数已满" }, 400);
-
-      await db.prepare("INSERT INTO ww_players (room_id, name) VALUES (?, ?)").bind(room.id, memberName).run();
-      return c.json({ ok: true, room_code: room.code, member_name: memberName });
+      const existing=await db.prepare("SELECT id,seat_hash FROM ww_players WHERE room_id=? AND name=?").bind(room.id,memberName).first();
+      if(existing){
+        if(!await ownsSeat(c,existing))return c.json({ok:false,message:"昵称已占用，请在原浏览器重连"},409);
+        return c.json({ok:true,room_code:room.code,member_name:memberName,resumed:true});
+      }
+      if(room.phase!=="waiting")return c.json({ok:false,message:"游戏已开始"},400);
+      const token=crypto.randomUUID();
+      // Capacity and nickname must still be available at the instant of insertion.
+      const joined = await db.prepare(
+        `INSERT INTO ww_players (room_id, name, seat_hash)
+         SELECT id, ?, ? FROM ww_rooms AS r WHERE id = ? AND phase = 'waiting'
+         AND NOT EXISTS (SELECT 1 FROM ww_players WHERE room_id = r.id AND name = ?)
+         AND (SELECT COUNT(*) FROM ww_players WHERE room_id = r.id)
+             < wolf_count + civilian_count + angel_count + blank_count`
+      ).bind(memberName, await digestSeat(token), room.id, memberName).run();
+      if (!joined.meta.changes) {
+        return c.json({ ok: false, message: "房间已满或已开局，请使用原昵称重进" }, 409);
+      }
+      rememberSeat(c,joined.meta.last_row_id,token);
+      return c.json({ok:true,room_code:room.code,member_name:memberName});
     } catch (e) {
       console.error(JSON.stringify({ event: "ww_join_error", error: e.message }));
       return c.json({ ok: false, message: "服务器错误" }, 500);
@@ -364,29 +454,31 @@ export function registerWerewolfRoutes(app) {
       const db = c.env.DB;
       const room = await db.prepare("SELECT * FROM ww_rooms WHERE code = ?").bind(c.req.param("code")).first();
       if (!room) return c.json({ ok: false, message: "房间不存在" }, 404);
-      if (room.phase && room.phase !== "waiting") return c.json({ ok: false, message: "游戏进行中，无法离开" }, 400);
-
-      const memberName = String(name).trim();
-      const player = await db.prepare("SELECT id, name, is_host FROM ww_players WHERE room_id = ? AND name = ?").bind(room.id, memberName).first();
-      if (!player) return c.json({ ok: false, message: "你不在这个房间" }, 404);
-
-      await db.prepare("DELETE FROM ww_players WHERE id = ?").bind(player.id).run();
-      const remainingRes = await db.prepare("SELECT id, name, is_host FROM ww_players WHERE room_id = ? ORDER BY id").bind(room.id).all();
-      const remaining = remainingRes.results || [];
-
-      if (remaining.length === 0) {
-        await db.batch([
-          db.prepare("DELETE FROM ww_votes WHERE room_id = ?").bind(room.id),
-          db.prepare("DELETE FROM ww_night_actions WHERE room_id = ?").bind(room.id),
-          db.prepare("DELETE FROM ww_rooms WHERE id = ?").bind(room.id)
-        ]);
-      } else if (memberName === room.host_name) {
-        await db.batch([
-          db.prepare("UPDATE ww_rooms SET host_name = ? WHERE id = ?").bind(remaining[0].name, room.id),
-          db.prepare("UPDATE ww_players SET is_host = 1 WHERE id = ?").bind(remaining[0].id)
-        ]);
-      }
-
+      const player = await db.prepare("SELECT id,is_host FROM ww_players WHERE room_id=? AND id=?")
+        .bind(room.id,c.get("seatId")).first();
+      if (!player) return c.json({ok:false,message:"席位已失效"},404);
+      const host=!!player.is_host;
+      if(!host && !["waiting","finished"].includes(room.phase))
+        return c.json({ok:false,message:"对局中请暂离，凭原昵称重新加入"},409);
+      if(body.phase && body.phase!==room.phase)
+        return c.json({ok:false,message:"阶段已变化，请刷新后重试"},409);
+      const dissolve=host && room.phase!=="waiting";
+      if(body.end && (!host || room.phase!=="finished"))
+        return c.json({ok:false,message:"只有房主可在结算时结束游戏"},403);
+      const guard=`SELECT id FROM ww_rooms r WHERE id=? AND phase=? AND EXISTS
+        (SELECT 1 FROM ww_players WHERE room_id=r.id AND id=? AND is_host=?)`;
+      const guarded=sql=>db.prepare(sql).bind(room.id,room.phase,player.id,player.is_host);
+      const clear=dissolve ? guard : guard+" AND (SELECT COUNT(*) FROM ww_players WHERE room_id=r.id)=1";
+      const results=await db.batch([
+        guarded(`DELETE FROM ww_votes WHERE room_id IN (${clear})`),
+        guarded(`DELETE FROM ww_night_actions WHERE room_id IN (${clear})`),
+        guarded(`DELETE FROM ww_players WHERE room_id IN (${guard})`+(dissolve?"":" AND id="+Number(player.id))),
+        db.prepare("DELETE FROM ww_rooms WHERE id=? AND NOT EXISTS(SELECT 1 FROM ww_players WHERE room_id=?)").bind(room.id,room.id),
+        db.prepare(`UPDATE ww_players SET is_host=1 WHERE id=(SELECT MIN(id) FROM ww_players WHERE room_id=?)
+          AND NOT EXISTS(SELECT 1 FROM ww_players WHERE room_id=? AND is_host=1)`).bind(room.id,room.id),
+        db.prepare(`UPDATE ww_rooms SET host_name=(SELECT name FROM ww_players WHERE room_id=? AND is_host=1) WHERE id=?`).bind(room.id,room.id)
+      ]);
+      if(!results[2].meta.changes) return c.json({ok:false,message:"房间状态已变化"},409);
       return c.json({ ok: true });
     } catch (e) {
       console.error(JSON.stringify({ event: "ww_leave_error", error: e.message }));
@@ -426,28 +518,29 @@ export function registerWerewolfRoutes(app) {
       for (let i = 0; i < room.civilian_count; i++) roleList.push("civilian");
       for (let i = 0; i < room.angel_count; i++) roleList.push("angel");
       for (let i = 0; i < room.blank_count; i++) roleList.push("blank");
-      const shuffledRoles = [...roleList].sort(() => Math.random() - 0.5);
-      const shuffledPlayers = [...players].sort(() => Math.random() - 0.5);
+      const shuffledRoles = shuffled(roleList);
 
-      const roleStmts = shuffledPlayers.map((p, i) =>
-        db.prepare("UPDATE ww_players SET role = ?, alive = 1 WHERE id = ?").bind(shuffledRoles[i], p.id)
-      );
-      await db.batch(roleStmts);
-
-      if (room.angel_count > 0) {
-        await db.prepare("UPDATE ww_rooms SET phase = 'setup', pending_blank_name = '' WHERE id = ?").bind(room.id).run();
-        return c.json({ ok: true, phase: "setup", need_words: true, setter: "angel" });
-      }
-
+      // Commit roles and phase together, only for the same waiting roster.
+      const roster = JSON.stringify(players.map(p => p.id));
+      const ready = `id = ? AND phase = 'waiting' AND host_name = ? AND wolf_count=? AND civilian_count=? AND angel_count=? AND blank_count=?
+        AND (SELECT COUNT(*) FROM ww_players WHERE room_id = ? AND id IN (SELECT value FROM json_each(?))) = ?`;
+      const args = [room.id, name, room.wolf_count,room.civilian_count,room.angel_count,room.blank_count,room.id, roster, players.length];
+      const deal = db.prepare(`UPDATE ww_players SET role = (
+          SELECT json_extract(value, '$.role') FROM json_each(?) WHERE json_extract(value, '$.id') = ww_players.id
+        ), alive = 1 WHERE room_id = ? AND EXISTS (SELECT 1 FROM ww_rooms WHERE ${ready})`)
+        .bind(JSON.stringify(players.map((p, i) => ({id:p.id, role:shuffledRoles[i]}))), room.id, ...args);
       const pick = BUILTIN_WORD_BANK[Math.floor(Math.random() * BUILTIN_WORD_BANK.length)];
-      const wolfWord = room.wolf_count > 0 ? pick.wolf : "";
-      const civilianWord = pick.civilian;
-      const blankHint = pick.hint;
-      const order = await buildSpeakOrder(room, db);
-
-      await db.prepare(
-        "UPDATE ww_rooms SET wolf_word = ?, civilian_word = ?, civilian_hint = '', blank_hint = ?, pending_blank_name = '', phase = 'discussion', phase_started_at = ?, phase_duration = 180000, round_num = 1, speak_order_json = ?, current_speaker = ?, speak_round = 1 WHERE id = ?"
-      ).bind(wolfWord, civilianWord, blankHint, new Date().toISOString(), JSON.stringify(order), order[0] || "", room.id).run();
+      const order = buildSpeakOrderFromPlayers(players.map((p, i) => ({name:p.name, role:shuffledRoles[i]})));
+      const begin = room.angel_count > 0
+        ? db.prepare(`UPDATE ww_rooms SET phase = 'setup', pending_blank_name = '' WHERE ${ready}`).bind(...args)
+        : db.prepare(`UPDATE ww_rooms SET wolf_word = ?, civilian_word = ?, civilian_hint = '', blank_hint = ?,
+            pending_blank_name = '', phase = 'discussion', phase_started_at = ?, phase_duration = 180000,
+            round_num = 1, speak_order_json = ?, current_speaker = ?, speak_round = 1 WHERE ${ready}`)
+          .bind(room.wolf_count > 0 ? pick.wolf : "", pick.civilian, pick.hint, new Date().toISOString(),
+            JSON.stringify(order), order[0] || "", ...args);
+      const [, started] = await db.batch([deal, begin]);
+      if (!started.meta.changes) return c.json({ ok:false, message:"游戏已开始或成员已变化" }, 409);
+      if (room.angel_count > 0) return c.json({ ok: true, phase: "setup", need_words: true, setter: "angel" });
 
       return c.json({ ok: true, phase: "discussion", need_words: false, setter: "system" });
     } catch (e) {
@@ -620,10 +713,14 @@ export function registerWerewolfRoutes(app) {
       const tp = await db.prepare("SELECT * FROM ww_players WHERE room_id = ? AND name = ?").bind(room.id, target).first();
       if (!tp || !tp.alive) return c.json({ ok: false, message: "目标无效" }, 400);
 
-      await db.batch([
-        db.prepare("DELETE FROM ww_votes WHERE room_id = ? AND voter = ? AND round_num = ?").bind(room.id, name, room.round_num),
-        db.prepare("INSERT INTO ww_votes (room_id, round_num, voter, target) VALUES (?, ?, ?, ?)").bind(room.id, room.round_num, name, target)
-      ]);
+      if(body.phase!==room.phase || body.started!==room.phase_started_at || body.round!==room.round_num)
+        return c.json({ok:false,message:"投票阶段已变化"},409);
+      const saved=await db.prepare(`INSERT INTO ww_votes(room_id,round_num,voter,target)
+        SELECT id,round_num,?,? FROM ww_rooms WHERE id=? AND phase=? AND phase_started_at=? AND round_num=?
+        AND julianday('now') < julianday(phase_started_at)+phase_duration/86400000.0
+        AND NOT EXISTS(SELECT 1 FROM ww_votes WHERE room_id=? AND round_num=? AND voter=?)`)
+        .bind(name,target,room.id,room.phase,room.phase_started_at,room.round_num,room.id,room.round_num,name).run();
+      if(!saved.meta.changes)return c.json({ok:false,message:"已投票或投票已结束"},409);
       return c.json({ ok: true });
     } catch (e) {
       console.error(JSON.stringify({ event: "ww_vote_error", error: e.message }));
@@ -656,14 +753,14 @@ export function registerWerewolfRoutes(app) {
         return c.json({ ok: false, message: "终局仅天使可行动" }, 403);
       }
 
-      const existing = await db.prepare(
-        "SELECT id FROM ww_night_actions WHERE room_id = ? AND round_num = ? AND actor = ?"
-      ).bind(room.id, room.round_num, name).first();
-      if (existing) return c.json({ ok: false, message: "已行动过" }, 400);
-
-      await db.prepare(
-        "INSERT INTO ww_night_actions (room_id, round_num, actor, target) VALUES (?, ?, ?, ?)"
-      ).bind(room.id, room.round_num, name, target).run();
+      const action = await db.prepare(
+        `INSERT INTO ww_night_actions (room_id, round_num, actor, target)
+         SELECT id, round_num, ?, ? FROM ww_rooms AS r
+         WHERE id = ? AND phase = ? AND round_num = ?
+           AND NOT EXISTS (SELECT 1 FROM ww_night_actions
+             WHERE room_id = r.id AND round_num = r.round_num AND actor = ?)`
+      ).bind(name, target, room.id, room.phase, room.round_num, name).run();
+      if (!action.meta.changes) return c.json({ ok: false, message: "本轮已行动或阶段已结束" }, 409);
       return c.json({ ok: true });
     } catch (e) {
       console.error(JSON.stringify({ event: "ww_kill_error", error: e.message }));

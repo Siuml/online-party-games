@@ -1,0 +1,5 @@
+2026-12-29T18:25:20.0508594+08:00 | P1 狼人杀房间与结算修复（无独立编号） | 未提交
+修改 web/werewolf.html、web/werewolf.js、cloudflare/src/routes/werewolf.js；新增 cloudflare/migrations/0009_ww_seat.sql 和本记录。基于现有未提交内容修复；临时 D1 位于 cloudflare/output/ww-seat-test-1798539266068。
+等待时转交房主，回车入座、调整角色人数；新席位使用原浏览器 HttpOnly cookie 和数据库摘要，不允许同名换发凭证，取代 room-rejoin.txt 中狼人杀跨设备换发行为。确认投票、顶部结果、原房再开及房主解散。
+实测：独立 D1 迁移、Edge 四人房主转交与重进、Enter、调人数、开局设词、暂离重连、异端冒名拒绝、投票未确认无记录与确认后写入、白板胜利、非房主重开拒绝、重开再发牌、房主解散通过；第二局验证结算后普通成员退出、房主结束游戏、全员返回大厅。git diff --check 通过。
+未测试（Not Tested）：生产、真实手机、自然超时重投、迁移前存量房间。上线前先执行 0009_ww_seat.sql 并验证字段，等旧房间结束后新开房；旧席位无凭证摘要，不具备新席位保护。未推送、未上线。
