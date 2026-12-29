@@ -47,13 +47,21 @@ export function materials(pack, topic) {
   return [...new Set([...banks].filter(([key]) => key.startsWith(prefix)).flatMap(([, cards]) => cards))];
 }
 
-export function scoreSolo(cards, orders) {
+export function scoreSolo(cards, orders, useGuessBonus = false) {
   const correct = [...cards].sort((a,b) => a.card_number - b.card_number).map(c => c.id);
+  const cardsById = new Map(cards.map(c => [c.id, c.card_number]));
   const results = cards.map(c => {
     const entry = orders.entries[c.id];
     const ids = entry?.ids ?? orders.base;
     const points = ids.filter((id, i) => id === correct[i]).length;
-    return { name: c.player_name, ids, points, locked: !!entry?.locked };
+    // A personal bet stays on the chosen position even if the player moves cards.
+    const target = useGuessBonus && c.guess_target;
+    const index = Number(target?.toString().slice(4)) - 1;
+    const perfect = target === "perfect";
+    const hit = perfect ? points === ids.length
+      : index > 0 && index < ids.length && cardsById.get(ids[index]) < cardsById.get(ids[index - 1]);
+    const guess = target ? { label: perfect ? "我的顺序全对" : `第 ${index + 1} 位翻车`, bonus: hit ? 2 : 0 } : null;
+    return { name: c.player_name, ids, points, locked: !!entry?.locked, guess };
   });
   return { mode: "solo", correct, results };
 }

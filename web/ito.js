@@ -732,7 +732,7 @@
       if (document.activeElement !== $("lobby-submit-duration")) $("lobby-submit-duration").value = room.submit_duration || 90;
       if (document.activeElement !== $("lobby-action-duration")) $("lobby-action-duration").value = room.action_duration || 120;
       if (document.activeElement !== $("lobby-use-deviation")) $("lobby-use-deviation").checked = Boolean(room.use_deviation_rank);
-      if (document.activeElement !== $("lobby-use-guess")) $("lobby-use-guess").checked = Boolean(room.use_guess_bonus);
+      if (document.activeElement !== $("lobby-use-guess")) $("lobby-use-guess").checked = room.mode === "pair" || Boolean(room.use_guess_bonus);
       syncOptions("lobby");
     }
   }
@@ -804,7 +804,7 @@
     const solo = room.mode === "solo";
     const lock = $("btn-lock-reveal");
     lock.classList.toggle("hidden", !solo && !isHost());
-    lock.disabled = state.orderPending || room.order_locked;
+    lock.disabled = state.orderPending || state.guessPending || room.order_locked;
     lock.textContent = solo ? (room.order_locked ? "已锁定" : "锁定我的排序") : "锁定顺序并翻牌";
     const note = solo ? "独立排列，其他人看不到你的顺序。每张位置正确得 1 分。锁定后不能修改，超时按当前顺序结算。" : "拖拽或点击箭头调整，所有人的修改实时同步。";
     $("order-instructions").textContent = note;
@@ -898,7 +898,8 @@
       const perfectBtn = document.createElement("button");
       perfectBtn.type = "button";
       perfectBtn.className = "guess-btn" + (myGuess === "perfect" ? " active" : "");
-      perfectBtn.textContent = "✨ 押：全员完美升序";
+      btnWrap.inert = !!room.order_locked || !!state.guessPending;
+      perfectBtn.textContent = solo ? "✨ 押：我的顺序全对" : "✨ 押：全员完美升序";
       perfectBtn.addEventListener("click", () => submitGuess("perfect"));
       btnWrap.appendChild(perfectBtn);
 
@@ -906,7 +907,7 @@
         if (idx === 0) return; // position 1 has no left neighbor to compare
         const b = document.createElement("button");
         b.type = "button";
-        const val = String(c.id);
+        const val = solo ? `pos:${idx + 1}` : String(c.id);
         b.className = "guess-btn" + (myGuess === val ? " active" : "");
         b.textContent = `💥 押：第 ${idx + 1} 位翻车（${c.player_name}）`;
         b.addEventListener("click", () => submitGuess(val));
@@ -918,21 +919,29 @@
   }
 
   async function submitGuess(target) {
+    const { code, name } = state;
+    if (state.guessPending || state.orderPending || state.data.room.order_locked) return;
+    state.guessPending = true;
+    $("guess-buttons").inert = true;
+    $("btn-lock-reveal").disabled = true;
     try {
-      const data = await api(`/api/ito/rooms/${encodeURIComponent(state.code)}/guess`, {
-        method: "POST",
-        body: JSON.stringify({ name: state.name, target })
+      const data = await api(`/api/ito/rooms/${encodeURIComponent(code)}/guess`, {
+        method: "POST", signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ name, target })
       });
+      if (state.code !== code || state.name !== name || state.data?.room.phase !== "ordering") return;
       state.data = data;
-      renderRoom();
-      toast(target === "perfect" ? "已押注：全员完美升序" : "已锁定你的翻车位竞猜");
+      toast("竞猜已保存");
     } catch (e) {
       toast(e.message);
+    } finally {
+      state.guessPending = false;
+      if (state.data) renderRoom();
     }
   }
 
   async function pushOrder(orderIds, expectedOrder, lock = false) {
-    if (state.orderPending) return;
+    if (state.orderPending || state.guessPending) return;
     const track = $("ordering-track");
     const status = $("order-status");
     const cardId = getMyCard()?.id;
@@ -1154,7 +1163,7 @@
       }).join("")}</ol></section>`;
       soloPanel.innerHTML = row("正确顺序", summary.correct, false) + [...summary.results]
         .sort((a,b) => Number(b === mine) - Number(a === mine) || b.points - a.points)
-        .map(r => row(`${r.name}${r === mine ? "（我）" : ""} · +${r.points} 分${r.locked ? "" : " · 超时"}`, r.ids, true)).join("");
+        .map(r => row(`${r.name}${r === mine ? "（我）" : ""} · 排序 +${r.points} 分${r.guess ? ` · 押「${r.guess.label}」+${r.guess.bonus} 分` : ""}${r.locked ? "" : " · 超时"}`, r.ids, true)).join("");
     } else if (summary.mode === "coop") {
       $("reveal-coop-track").classList.remove("hidden");
       $("reveal-pair-grid").classList.add("hidden");
@@ -1344,7 +1353,8 @@
 
   function syncOptions(prefix) {
     const mode = $(prefix + "-mode").value;
-    $(prefix + "-coop-options").classList.toggle("hidden", mode !== "coop");
+    $(prefix + "-coop-options").classList.toggle("hidden", mode === "pair");
+    $(prefix + "-use-deviation").closest("label").classList.toggle("hidden", mode !== "coop");
     $(prefix + "-scoring").closest("label").classList.toggle("hidden", mode !== "coop");
   }
   for (const prefix of ["create", "lobby"]) {

@@ -267,15 +267,15 @@ async function finalizeReveal(db, room) {
   let newLives = room.lives;
 
   if (room.mode === "solo") {
-    const result = scoreSolo(cards, JSON.parse(room.order_json));
+    const result = scoreSolo(cards, JSON.parse(room.order_json), Boolean(room.use_guess_bonus));
     const json = JSON.stringify(result);
     const guard = "id = ? AND round_num = ? AND phase = 'ordering' AND order_json = ?";
     const args = [room.id, room.round_num, room.order_json];
     // The same order snapshot gates scores, history and phase in one D1 batch.
     await db.batch([
-      ...result.results.map(r => db.prepare(`UPDATE ito_players SET score = score + ?
+      ...result.results.map(r => db.prepare(`UPDATE ito_players SET score = score + ?, guess_bonus_score = guess_bonus_score + ?
         WHERE room_id = ? AND name = ? AND EXISTS (SELECT 1 FROM ito_rooms WHERE ${guard})`)
-        .bind(r.points, room.id, r.name, ...args)),
+        .bind(r.points + (r.guess?.bonus ?? 0), r.guess?.bonus ?? 0, room.id, r.name, ...args)),
       db.prepare(`INSERT INTO ito_round_results (room_id, round_num, theme_text, summary_json)
         SELECT id, round_num, theme_text, ? FROM ito_rooms WHERE ${guard}`).bind(json, ...args),
       db.prepare(`UPDATE ito_rooms SET phase='reveal', last_summary_json=?, phase_started_at=?, phase_duration=0
@@ -387,7 +387,7 @@ export function registerItoRoutes(app) {
       const submitDuration = clampDuration(body.submitDuration, 90, 15, 300);
       const actionDuration = clampDuration(body.actionDuration, 120, 15, 600);
       const useDeviationRank = mode === "coop" && body.useDeviationRank ? 1 : 0;
-      const useGuessBonus = mode === "coop" && body.useGuessBonus ? 1 : 0;
+      const useGuessBonus = mode !== "pair" && (body.useGuessBonus ?? true) ? 1 : 0;
       const themePack = normalizePack(body.themePack);
       const avatarId = normalizeAvatar(body.avatarId);
       if (!avatarId) return c.json({ ok: false, message: "头像无效，请重新选择图片" }, 400);
@@ -522,9 +522,8 @@ export function registerItoRoutes(app) {
         const useDeviationRank = body.useDeviationRank !== undefined
           ? (mode === "coop" && body.useDeviationRank ? 1 : 0)
           : (mode === "coop" ? (room.use_deviation_rank ? 1 : 0) : 0);
-        const useGuessBonus = body.useGuessBonus !== undefined
-          ? (mode === "coop" && body.useGuessBonus ? 1 : 0)
-          : (mode === "coop" ? (room.use_guess_bonus ? 1 : 0) : 0);
+        const useGuessBonus = mode !== "pair" &&
+          (body.useGuessBonus ?? (room.mode === "pair" || !!room.use_guess_bonus)) ? 1 : 0;
         const themePack = body.themePack !== undefined
           ? normalizePack(body.themePack)
           : normalizePack(room.theme_pack);
@@ -674,7 +673,7 @@ export function registerItoRoutes(app) {
       const db = c.env.DB;
       const room = await getRoomByCode(db, c.req.param("code"));
       if (!room) return c.json({ ok: false, message: "房间不存在" }, 404);
-      if (room.mode !== "coop" || !room.use_guess_bonus) {
+      if (room.mode === "pair" || !room.use_guess_bonus) {
         return c.json({ ok: false, message: "本局未开启翻牌前竞猜规则" }, 400);
       }
       if (room.phase !== "ordering") return c.json({ ok: false, message: "当前不是排序竞猜阶段" }, 400);
@@ -689,14 +688,25 @@ export function registerItoRoutes(app) {
       ).bind(room.id, room.round_num, name).first();
       if (!card) return c.json({ ok: false, message: "未找到你的本轮手牌" }, 403);
 
-      if (target !== "perfect") {
+      const solo = room.mode === "solo";
+      if (solo && target !== "perfect") {
+        const size = JSON.parse(room.order_json).base.length;
+        if (!/^pos:[1-9]\d?$/.test(target) || Number(target.slice(4)) < 2 || Number(target.slice(4)) > size) {
+          return c.json({ ok: false, message: "无效的竞猜位置" }, 400);
+        }
+      } else if (target !== "perfect") {
         const targetCard = await db.prepare(
           "SELECT id FROM ito_cards WHERE room_id = ? AND round_num = ? AND id = ?"
         ).bind(room.id, room.round_num, Number(target)).first();
         if (!targetCard) return c.json({ ok: false, message: "无效的竞猜卡片" }, 400);
       }
 
-      await db.prepare("UPDATE ito_cards SET guess_target = ? WHERE id = ?").bind(target, card.id).run();
+      const saved = await db.prepare(`UPDATE ito_cards SET guess_target = ? WHERE id = ?
+        AND EXISTS (SELECT 1 FROM ito_rooms WHERE id=? AND round_num=? AND phase='ordering'
+          AND use_guess_bonus=1 AND julianday('now') < julianday(phase_started_at) + phase_duration / 86400.0
+          AND (mode='coop' OR COALESCE(json_extract(order_json, ?),0)=0))`)
+        .bind(target, card.id, room.id, room.round_num, `$.entries."${card.id}".locked`).run();
+      if (!saved.meta.changes) return c.json({ok:false, message:"已锁定或竞猜已结束"},409);
       const updated = await db.prepare("SELECT * FROM ito_rooms WHERE id = ?").bind(room.id).first();
       return c.json(await buildRoomState(db, updated, name));
     } catch (e) {

@@ -9,6 +9,10 @@ for (const t of ITO_ALL_THEMES.filter(t=>t.pack!=='anime')) {
 const cards=[3,1,2].map(id=>({id,player_name:String(id),card_number:id*10}));
 const result=scoreSolo(cards,{base:[2,3,1],entries:{1:{ids:[1,2,3]},2:{ids:[3,2,1]}}});
 assert.deepEqual(result.results.map(r=>r.points),[0,3,1]);
+const bets=cards.map(c=>({...c,guess_target:c.id===1?'perfect':'pos:2'}));
+const orders={base:[1,2,3],entries:{2:{ids:[2,1,3]}}};
+assert.deepEqual(scoreSolo(bets,orders,true).results.map(r=>r.guess.bonus),[0,2,2]);
+assert.ok(scoreSolo(bets,orders,false).results.every(r=>!r.guess));
 console.log('materials and exact positions OK');
 
 // Optional integration test: dedicated local Wrangler only.
@@ -26,6 +30,7 @@ if (process.argv[2]==='--local') {
     const read=name=>request('/'+code+'/state?name='+name);
     for(const name of ['B','C'])await act('join',{name});
     const start=await act('start');
+    assert.equal(start.room.use_guess_bonus,mode!=='pair');
     const bank=materials('party',start.room.theme.id);
     const submit=(i,animeCharId,extra={},status)=>act('submit',{name:start.cards[i].player_name,cardId:start.cards[i].id,animeCharId,...extra},status);
     await submit(0,1,{},400);
@@ -33,14 +38,21 @@ if (process.argv[2]==='--local') {
     await Promise.all(start.cards.map((_,i)=>submit(i,bank[i].id)));
     const {room}=await read('A');
     assert.equal(room.phase,mode==='pair'?'pairing':'ordering');
+    if(mode==='coop') await act('guess',{target:'perfect'});
+    if(mode==='pair') await act('guess',{target:'perfect'},400);
     if(mode!=='solo'){await act('advance');assert.equal((await read('B')).room.last_summary.mode,mode);continue}
     const baseIds=room.order_ids, reversed=[...baseIds].reverse();
     const sort=(name,orderIds,lock=false,expectedOrder=baseIds,status)=>act('order',{name,orderIds,lock,expectedOrder},status);
+    await act('guess',{target:'pos:1'},400);
+    await act('guess',{target:'pos:2'});
+    await act('guess',{name:'B',target:'pos:2'});
+    assert.ok(!(await read('C')).cards.some(c=>c.guess_target));
     await sort('A',reversed);
     assert.deepEqual((await read('B')).room.order_ids,baseIds);
     assert.deepEqual((await read('A')).room.order_ids,reversed);
     await act('advance',{},409);
     await sort('A',reversed,true,reversed);
+    await act('guess',{target:'perfect'},409);
     await sort('A',baseIds,false,reversed,409);
     if (!globalThis.testedLock) {
       await Promise.all(['B','C'].map(n=>sort(n,baseIds,true)));
@@ -53,7 +65,10 @@ if (process.argv[2]==='--local') {
     for(const p of end.players){
       const order=p.name==='A'?reversed:baseIds;
       const correct=[...end.cards].sort((a,b)=>a.card_number-b.card_number);
-      assert.equal(p.score,order.filter((id,i)=>id===correct[i].id).length);
+      const numbers=order.map(id=>end.cards.find(c=>c.id===id).card_number);
+      const bonus=p.name!=='C' && numbers[1]<numbers[0]?2:0;
+      assert.equal(p.guess_bonus_score,bonus);
+      assert.equal(p.score,bonus+order.filter((id,i)=>id===correct[i].id).length);
     }
     console.log('solo reveal OK',end.room.locked_count);
   }

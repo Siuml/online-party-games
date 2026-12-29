@@ -118,7 +118,7 @@
               </span>
             </label>
             <label class="check-item">
-              <input id="create-use-guess" type="checkbox" />
+              <input id="create-use-guess" type="checkbox" checked />
               <span class="label-with-tip">启用「翻牌前竞猜」个人分
                 <span class="help-tip" tabindex="0" data-tip="排序结束翻牌前，每人可秘密押 1 个会翻车的位置（或押全员完美升序），猜中个人额外 +2 分。">?</span>
               </span>
@@ -247,7 +247,7 @@
                   </span>
                 </label>
                 <label class="check-item">
-                  <input id="lobby-use-guess" type="checkbox" />
+                  <input id="lobby-use-guess" type="checkbox" checked />
                   <span class="label-with-tip">启用「翻牌前竞猜」个人分
                     <span class="help-tip" tabindex="0" data-tip="排序时每人秘密押 1 个翻车位或全对，猜中个人额外 +2 分。">?</span>
                   </span>
@@ -358,7 +358,7 @@
           <div id="guess-panel" class="guess-panel hidden">
             <div class="guess-head">
               <strong class="label-with-tip">翻牌前竞猜（秘密押注 · 猜中个人 +2 分）
-                <span class="help-tip" tabindex="0" data-tip="只有你自己能看到当前押注；翻牌揭晓后统一公开并加分。选“全员完美升序”则全绿才中。">?</span>
+                <span class="help-tip" tabindex="0" data-tip="只有你自己能看到当前押注；翻牌揭晓后统一公开并加分。翻车指该牌比前一张小。个人排序按自己的最终顺序判断。">?</span>
               </strong>
               <span id="guess-progress" class="hint">已竞猜：0 / 0</span>
             </div>
@@ -486,6 +486,8 @@
           <li><strong>团建积分制</strong>：全员同队得分，不淘汰；每处升序正确 +1 分，全员完美升序额外 +3 分。<strong>经典 3 血制</strong>：出错扣血，完美升序回 1 血。</li>
           <li><strong>个人趣味奖</strong>：揭晓时自动评出「计量单位独立奖」（位置偏差最大）和「二次元老饕奖」（选角色卡最精准）。</li>
         </ul>
+        <h4>翻牌前竞猜 · 两种排序默认开启</h4>
+        <p>房主可在附加规则中关闭。每人可秘密押一次完美升序或某处翻车（这张牌比前一张小），猜中额外得 2 分，不押或猜错不扣分。合作排序押选中的牌，个人排序押自己最终顺序中的位置，锁定前可以改押。</p>
         <h4>个人排序</h4>
         <ul>
           <li>选好线索后，每个人独立把全部牌从小到大排列，包括自己的牌。其他人只能看到锁定人数。</li>
@@ -515,7 +517,7 @@
 
   <script src="ito-avatars.js"></script>
   <script src="room-sync.js?v=1"></script>
-  <script src="ito.js?v=solo1-sync1"></script>
+  <script src="ito.js?v=guess1-sync1"></script>
   <script src="game-replay.js?v=4"></script>
   <script src="ito-demo.js?v=solo1"></script>
 </body>
