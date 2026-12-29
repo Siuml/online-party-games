@@ -175,10 +175,13 @@
     return null;
   }
 
+  const syncBadge = roomSyncButton(() => fetchState(true));
   let pendingRead;
   function clearSession() {
     const { code, name } = state;
     pendingRead?.abort();
+    pendingRead = null;
+    syncBadge.reset();
     state.code = "";
     state.name = "";
     state.data = null;
@@ -245,6 +248,7 @@
   async function fetchState(force = false) {
     if (!state.code || !state.name || (pendingRead && !force)) return;
     pendingRead?.abort();
+    syncBadge.reading(force);
     const request = pendingRead = new AbortController();
     const timeout = setTimeout(() => request.abort(), 9000);
     const previous = state.data;
@@ -252,11 +256,14 @@
     try {
       const data = await api(`/api/ito/rooms/${encodeURIComponent(code)}/state?name=${encodeURIComponent(name)}`,
         { signal: request.signal, cache: "no-store" });
-      if (request.signal.aborted || state.data !== previous || code !== state.code || name !== state.name) return;
+      if (request.signal.aborted || code !== state.code || name !== state.name) return;
+      if (state.data !== previous) return syncBadge.ready();
       state.data = data;
       renderRoom();
+      syncBadge.ready();
     } catch (e) {
       if (pendingRead !== request || code !== state.code || name !== state.name) return;
+      syncBadge.failed();
       if (/房间不存在|席位不存在/.test(e.message)) {
         clearSession();
         switchView("lobby");
@@ -1370,6 +1377,7 @@
       saveSession(data.room.code, hostName);
       state.data = data;
       renderRoom();
+      syncBadge.ready();
       startPolling();
     } catch (e) {
       $("create-msg").textContent = e.message;
@@ -1390,6 +1398,7 @@
       saveSession(data.room.code, name);
       state.data = data;
       renderRoom();
+      syncBadge.ready();
       startPolling();
     } catch (e) {
       $("join-msg").textContent = e.message;

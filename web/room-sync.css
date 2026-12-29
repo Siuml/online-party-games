@@ -1,0 +1,33 @@
+#room-sync {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #146653;
+  font: 600 13px/1.45 "Microsoft YaHei", sans-serif;
+  letter-spacing: normal;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#room-sync::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+#room-sync[data-mode="wait"] { color: #80530c; background: #fff2c9; }
+#room-sync[data-mode="error"] { color: #9c3028; background: #ffe7e0; }
+#room-sync:hover, #room-sync:focus-visible { box-shadow: 0 0 0 2px currentColor; }
+@media (max-width: 600px) {
+  .ww-folder-head.live {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 10px;
+  }
+  .ww-folder-head.live .ww-head-main { display: contents; }
+  .ww-folder-head.live #ww-room-title { overflow-wrap: anywhere; }
+  .ww-folder-head.live #room-sync { justify-self: end; }
+  .ww-folder-head.live #ww-room-code-display { grid-column: 1 / -1; justify-self: start; }
+  .ww-folder-head.live #ww-btn-copy-code { justify-self: start; }
+  .ww-folder-head.live #ww-btn-leave { justify-self: end; }
+}

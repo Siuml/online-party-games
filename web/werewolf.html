@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Noto+Serif+SC:wght@400;600;700;900&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="werewolf.css"/>
+  <link rel="stylesheet" href="room-sync.css?v=1">
 </head>
 <body>
 <!-- Global Parchment Noise Texture -->
@@ -376,6 +377,7 @@
         <div class="ww-folder-head live">
           <div class="ww-head-main">
             <span id="ww-room-title">当前房间</span>
+              <button id="room-sync" type="button" aria-live="polite" title="点击重新同步房间" data-mode="wait">同步中…</button>
             <strong id="ww-room-code-display" class="ww-code-box"></strong>
             <button id="ww-btn-copy-code" class="ww-parchment-btn small" onclick="navigator.clipboard.writeText(S.roomCode).then(()=>toast('已复制房间号!','success'))">复制代码</button>
           </div>
@@ -508,6 +510,7 @@
 
   <footer class="ww-footer"><p>NOCTURNE ARCHIVE · 每人仅可阅览自身机密档案</p></footer>
 </div>
-<script src="werewolf.js?v=seats3"></script>
+<script src="room-sync.js?v=1"></script>
+  <script src="werewolf.js?v=seats3-sync1"></script>
 </body>
 </html>

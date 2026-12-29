@@ -140,10 +140,13 @@ WW("ww-btn-join-room").onclick = async () => {
 
 // ====== Enter/Leave ======
 const savedRoomKey = "ww_room_v1";
+const syncBadge = roomSyncButton(() => refresh(true));
 let pendingRefresh;
 function resetRoom() {
   WW("ww-word-modal").style.display="none";
   pendingRefresh?.abort();
+  pendingRefresh = null;
+  syncBadge.reset();
   stopPolling();
   stopCountdown();
   try {
@@ -202,6 +205,7 @@ function stopPolling() { if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTi
 async function refresh(force = false) {
   if (!S.roomCode || (pendingRefresh && !force)) return;
   pendingRefresh?.abort();
+  syncBadge.reading(force);
   const request = pendingRefresh = new AbortController();
   const timeout = setTimeout(() => request.abort(), 9000);
   const url = "/api/werewolf/rooms/" + encodeURIComponent(S.roomCode);
@@ -210,7 +214,8 @@ async function refresh(force = false) {
     const [roomRes, meRes] = await Promise.all([
       fetch(url, options), fetch(url+"/me?name="+encodeURIComponent(S.myName), options)
     ]);
-    if (request.signal.aborted) return;
+    if (pendingRefresh !== request) return;
+    if (request.signal.aborted) return syncBadge.failed();
     if (meRes.status === 403) {
       resetRoom();
       toast("请使用原浏览器重新加入","err");
@@ -221,8 +226,9 @@ async function refresh(force = false) {
     }
     if (!roomRes.ok || !meRes.ok) throw new Error("retry");
     const [data, personal] = await Promise.all([roomRes.json(), meRes.json()]);
-    if (request.signal.aborted || !personal.me) return;
-    if (personal.phase && (personal.phase !== data.room.phase || personal.round_num !== data.room.round_num)) return;
+    if (pendingRefresh !== request) return;
+    if (request.signal.aborted || !personal.me) return syncBadge.failed();
+    if (personal.phase && (personal.phase !== data.room.phase || personal.round_num !== data.room.round_num)) return syncBadge.reset();
     S.roomData = data;
     const me = S.meData = personal.me;
     S.myRole = me.role;
@@ -232,8 +238,12 @@ async function refresh(force = false) {
     S.votedTarget = me.voted_target ?? null;
     S.nightActed = Boolean(me.night_acted);
     render();
+    syncBadge.ready();
   } catch (error) {
-    if (pendingRefresh === request && S.roomCode) WW("ww-room-title").textContent = "连接中断，正在重试…";
+    if (pendingRefresh === request && S.roomCode) {
+      syncBadge.failed();
+      if (!S.roomData) WW("ww-room-title").textContent = "连接中断，正在重试…";
+    }
   } finally {
     clearTimeout(timeout);
     if (pendingRefresh === request) pendingRefresh = null;

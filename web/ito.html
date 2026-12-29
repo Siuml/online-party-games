@@ -6,6 +6,7 @@
   <title>命悬一线 · 主题推理</title>
   <link rel="stylesheet" href="ito.css" />
   <link rel="stylesheet" href="ito-print.css?v=solo1">
+  <link rel="stylesheet" href="room-sync.css?v=1">
 </head>
 <body class="page-ito">
   <div class="ito-app">
@@ -165,6 +166,7 @@
               <h2 id="room-name-display">房间</h2>
               <span id="room-mode-tag" class="tag">蛛丝合作</span>
               <span id="room-phase-tag" class="tag tag-accent">等待开局</span>
+              <button id="room-sync" type="button" aria-live="polite" title="点击重新同步房间" data-mode="wait">同步中…</button>
             </div>
             <div class="room-meta">
               <span>房间号：<strong id="room-code-display" class="mono">------</strong></span>
@@ -512,7 +514,8 @@
   </div>
 
   <script src="ito-avatars.js"></script>
-  <script src="ito.js?v=solo1"></script>
+  <script src="room-sync.js?v=1"></script>
+  <script src="ito.js?v=solo1-sync1"></script>
   <script src="game-replay.js?v=4"></script>
   <script src="ito-demo.js?v=solo1"></script>
 </body>
