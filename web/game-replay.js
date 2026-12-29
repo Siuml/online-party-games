@@ -126,8 +126,8 @@ function setupReplay(frames,folder){
     wheelUntil=now+180;
     if(first)step(Math.sign(e.deltaY));
   },{passive:false});
-  get('watchPair')?.addEventListener('click',()=>{
-    mode(true,Number(get('watchPair').dataset.start));
+  dialog.querySelectorAll('.demo-choice button[data-start]').forEach(button=>{
+    button.addEventListener('click',()=>mode(true,Number(button.dataset.start)));
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)playback(false)});
 }
