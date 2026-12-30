@@ -40,9 +40,9 @@ test("only a character without extra text is allowed", () => {
 
 test("evaluateCoopOrder handles perfect and mistaken orders", () => {
   const perfect = evaluateCoopOrder([
-    { id: 1, player_name: "A", card_number: 12, clue_text: "低" },
+    { id: 1, player_name: "A", card_number: 91, clue_text: "高" },
     { id: 2, player_name: "B", card_number: 48, clue_text: "中" },
-    { id: 3, player_name: "C", card_number: 91, clue_text: "高", anime_char_name: "五条悟" }
+    { id: 3, player_name: "C", card_number: 12, clue_text: "低", anime_char_name: "五条悟" }
   ], "classic", 2);
   assert.equal(perfect.is_perfect, true);
   assert.equal(perfect.mistakes, 0);
@@ -113,8 +113,8 @@ test("pickRandomTheme respects exclusions and theme packs", () => {
 
 test("evaluateCoopOrder computes deviation map and guess bonus scoring", () => {
   const res = evaluateCoopOrder([
-    { id: 1, player_name: "A", card_number: 10, clue_text: "low", guess_target: "2" },       // pos 2 is 80 (OK) -> miss
-    { id: 2, player_name: "B", card_number: 80, clue_text: "high", guess_target: "3" },      // pos 3 is 35 (BAD) -> hit +2
+    { id: 1, player_name: "A", card_number: 95, clue_text: "high", guess_target: "2" },       // pos 2 is 20 (OK) -> miss
+    { id: 2, player_name: "B", card_number: 20, clue_text: "low", guess_target: "3" },      // pos 3 is 35 (BAD) -> hit +2
     { id: 3, player_name: "C", card_number: 35, clue_text: "mid", guess_target: "perfect" }  // not perfect -> miss
   ], "party", 3, { useDeviationRank: true, useGuessBonus: true });
 
@@ -126,7 +126,7 @@ test("evaluateCoopOrder computes deviation map and guess bonus scoring", () => {
   assert.equal(res.guess_bonus_by_player.C, 0);
 
   const perfectRes = evaluateCoopOrder([
-    { id: 1, player_name: "A", card_number: 10, clue_text: "low", guess_target: "perfect" },
+    { id: 1, player_name: "A", card_number: 95, clue_text: "high", guess_target: "perfect" },
     { id: 2, player_name: "B", card_number: 60, clue_text: "high", guess_target: "2" }
   ], "party", 3, { useGuessBonus: true });
   assert.equal(perfectRes.guess_bonus_by_player.A, 2);

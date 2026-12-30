@@ -6,7 +6,7 @@ for (const t of ITO_ALL_THEMES.filter(t=>t.pack!=='anime')) {
   assert(new Set(rows.map(x=>x.name)).size>=24,t.id);
   assert.equal(new Set(rows.map(x=>x.id)).size,rows.length);
 }
-const cards=[3,1,2].map(id=>({id,player_name:String(id),card_number:id*10}));
+const cards=[3,1,2].map(id=>({id,player_name:String(id),card_number:100-id*10}));
 const result=scoreSolo(cards,{base:[2,3,1],entries:{1:{ids:[1,2,3]},2:{ids:[3,2,1]}}});
 assert.deepEqual(result.results.map(r=>r.points),[0,3,1]);
 const bets=cards.map(c=>({...c,guess_target:c.id===1?'perfect':'pos:2'}));
@@ -64,9 +64,9 @@ if (process.argv[2]==='--local') {
     assert.equal(end.history.length,1);
     for(const p of end.players){
       const order=p.name==='A'?reversed:baseIds;
-      const correct=[...end.cards].sort((a,b)=>a.card_number-b.card_number);
+      const correct=[...end.cards].sort((a,b)=>b.card_number-a.card_number);
       const numbers=order.map(id=>end.cards.find(c=>c.id===id).card_number);
-      const bonus=p.name!=='C' && numbers[1]<numbers[0]?2:0;
+      const bonus=p.name!=='C' && numbers[1]>numbers[0]?2:0;
       assert.equal(p.guess_bonus_score,bonus);
       assert.equal(p.score,bonus+order.filter((id,i)=>id===correct[i].id).length);
     }

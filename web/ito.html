@@ -57,7 +57,7 @@
           <div class="field-row">
             <label class="field">
               <span class="label-with-tip">游戏模式
-                <span class="help-tip" tabindex="0" data-tip="蛛丝：全员合作把数字从小到大排成一条线；个人：独立排序，每张位置正确得 1 分；红线：两两配对找相加 ≤100 且最接近 100 的搭档。">?</span>
+                <span class="help-tip" tabindex="0" data-tip="蛛丝：全员合作把数字从大到小排成一条线；个人：独立排序，每张位置正确得 1 分；红线：两两配对找相加 ≤100 且最接近 100 的搭档。">?</span>
               </span>
               <select id="create-mode">
                 <option value="coop">蛛丝 · 合作排序</option>
@@ -120,7 +120,7 @@
             <label class="check-item">
               <input id="create-use-guess" type="checkbox" checked />
               <span class="label-with-tip">启用「翻牌前竞猜」个人分
-                <span class="help-tip" tabindex="0" data-tip="排序结束翻牌前，每人可秘密押 1 个会翻车的位置（或押全员完美升序），猜中个人额外 +2 分。">?</span>
+                <span class="help-tip" tabindex="0" data-tip="排序结束翻牌前，每人可秘密押 1 个会翻车的位置（或押全员完美降序），猜中个人额外 +2 分。">?</span>
               </span>
             </label>
           </div>
@@ -131,7 +131,7 @@
         </section>
       </div>
       <footer class="legend">
-        <div><b>01</b><h2>蛛丝排序</h2><p>根据线索，把大家的牌从小到大排列。</p></div>
+        <div><b>01</b><h2>蛛丝排序</h2><p>根据线索，把大家的牌从大到小排列。</p></div>
         <div><b>02</b><h2>红线配对</h2><p>找到搭档，让两张牌之和接近但不超过 100。</p></div>
         <div><b>03</b><h2>个人排序</h2><p>独立排出所有牌，每放对一张得 1 分。</p></div>
       </footer>
@@ -353,7 +353,7 @@
         <div class="card">
           <div class="panel-head">
             <div>
-              <h3 class="label-with-tip">从小到大排列
+              <h3 class="label-with-tip">从大到小排列 · 第 1 位最大
                 <span class="help-tip" tabindex="0" data-tip="房间内所有玩家都可以拖拽卡片（电脑）或点击 ← / → 按钮（手机）调整顺序，改动会实时同步给全员！倒计时结束自动锁定揭晓。">?</span>
               </h3>
               <p class="hint"><span id="order-instructions"></span>你的秘密数字：<strong id="ordering-my-num" class="accent-text">--</strong></p>
@@ -365,7 +365,7 @@
           <div id="guess-panel" class="guess-panel hidden">
             <div class="guess-head">
               <strong class="label-with-tip">翻牌前竞猜（秘密押注 · 猜中个人 +2 分）
-                <span class="help-tip" tabindex="0" data-tip="只有你自己能看到当前押注；翻牌揭晓后统一公开并加分。翻车指该牌比前一张小。个人排序按自己的最终顺序判断。">?</span>
+                <span class="help-tip" tabindex="0" data-tip="只有你自己能看到当前押注；翻牌揭晓后统一公开并加分。翻车指该牌比前一张大。个人排序按自己的最终顺序判断。">?</span>
               </strong>
               <span id="guess-progress" class="hint">已竞猜：0 / 0</span>
             </div>
@@ -492,14 +492,14 @@
           <li>按题目选择一个角色或一张主题词卡来暗示大小（<strong>不能直接报数字</strong>）。</li>
           <li>全员提交后，<strong>房间内所有人</strong>都可以拖拽卡片（电脑）或点 <code>← / →</code>（手机）调整顺序，改动实时同步。</li>
           <li><strong>倒计时自动推进</strong>：提交线索与讨论排序到点都会自动进入下一环节并翻牌揭晓，房主也可在开局前自定义时长。</li>
-          <li><strong>团建积分制</strong>：全员同队得分，不淘汰；每处升序正确 +1 分，全员完美升序额外 +3 分。<strong>经典 3 血制</strong>：出错扣血，完美升序回 1 血。</li>
+          <li><strong>团建积分制</strong>：全员同队得分，不淘汰；每处降序正确 +1 分，全员完美降序额外 +3 分。<strong>经典 3 血制</strong>：出错扣血，完美降序回 1 血。</li>
           <li><strong>个人趣味奖</strong>：揭晓时自动评出「计量单位独立奖」（位置偏差最大）和「二次元老饕奖」（选角色卡最精准）。</li>
         </ul>
         <h4>翻牌前竞猜 · 两种排序默认开启</h4>
-        <p>房主可在附加规则中关闭。每人可秘密押一次完美升序或某处翻车（这张牌比前一张小），猜中额外得 2 分，不押或猜错不扣分。合作排序押选中的牌，个人排序押自己最终顺序中的位置，锁定前可以改押。</p>
+        <p>房主可在附加规则中关闭。每人可秘密押一次完美降序或某处翻车（这张牌比前一张大），猜中额外得 2 分，不押或猜错不扣分。合作排序押选中的牌，个人排序押自己最终顺序中的位置，锁定前可以改押。</p>
         <h4>个人排序</h4>
         <ul>
-          <li>选好线索后，每个人独立把全部牌从小到大排列，包括自己的牌。其他人只能看到锁定人数。</li>
+          <li>选好线索后，每个人独立把全部牌从大到小排列，包括自己的牌。其他人只能看到锁定人数。</li>
           <li>锁定后不能再改。全员锁定或时间到后一起揭晓，未锁定的玩家按最后保存的顺序结算。</li>
           <li>每张牌的位置与正确顺序一致得 1 分。例如四张牌中只交换了中间两张，首尾正确，得 2 分。</li>
         </ul>
@@ -526,8 +526,8 @@
 
   <script src="ito-avatars.js"></script>
   <script src="room-sync.js?v=1"></script>
-  <script src="ito.js?v=skip1"></script>
+  <script src="ito.js?v=desc1"></script>
   <script src="game-replay.js?v=4"></script>
-  <script src="ito-demo.js?v=solo1"></script>
+  <script src="ito-demo.js?v=desc1"></script>
 </body>
 </html>

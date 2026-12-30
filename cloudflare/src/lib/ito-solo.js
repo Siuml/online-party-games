@@ -48,7 +48,7 @@ export function materials(pack, topic) {
 }
 
 export function scoreSolo(cards, orders, useGuessBonus = false) {
-  const correct = [...cards].sort((a,b) => a.card_number - b.card_number).map(c => c.id);
+  const correct = [...cards].sort((a,b) => b.card_number - a.card_number).map(c => c.id);
   const cardsById = new Map(cards.map(c => [c.id, c.card_number]));
   const results = cards.map(c => {
     const entry = orders.entries[c.id];
@@ -59,7 +59,7 @@ export function scoreSolo(cards, orders, useGuessBonus = false) {
     const index = Number(target?.toString().slice(4)) - 1;
     const perfect = target === "perfect";
     const hit = perfect ? points === ids.length
-      : index > 0 && index < ids.length && cardsById.get(ids[index]) < cardsById.get(ids[index - 1]);
+      : index > 0 && index < ids.length && cardsById.get(ids[index]) > cardsById.get(ids[index - 1]);
     const guess = target ? { label: perfect ? "我的顺序全对" : `第 ${index + 1} 位翻车`, bonus: hit ? 2 : 0 } : null;
     return { name: c.player_name, ids, points, locked: !!entry?.locked, guess };
   });

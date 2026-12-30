@@ -448,6 +448,8 @@
     if (showTheme) {
       $("theme-category").textContent = room.theme.category || "二次元主题";
       $("theme-text").textContent = room.theme.text;
+      const scale = $("theme-banner").querySelector(".theme-scale");
+      scale.style.flexDirection = room.mode === "pair" ? "row" : "row-reverse";
       $("theme-low-hint").textContent = room.theme.lowHint || "最低";
       $("theme-high-hint").textContent = room.theme.highHint || "最高";
       updateTimerUI();
@@ -495,7 +497,7 @@
     if (room.phase === "reveal" || room.phase === "finished") {
       const summary = room.last_summary;
       if (summary?.mode === "coop") {
-        if (summary.is_perfect) return { mood: "excited", bubble: "完美升序!" };
+        if (summary.is_perfect) return { mood: "excited", bubble: "完美降序!" };
         const outlier = summary.awards?.biggest_outlier;
         if (outlier && outlier.player_name === p.name) return { mood: "shocked", bubble: `偏差${outlier.deviation}位!` };
         const gr = (summary.guess_results || []).find(g => g.player_name === p.name);
@@ -906,7 +908,7 @@
       perfectBtn.type = "button";
       perfectBtn.className = "guess-btn" + (myGuess === "perfect" ? " active" : "");
       btnWrap.inert = !!room.order_locked || !!state.guessPending;
-      perfectBtn.textContent = solo ? "✨ 押：我的顺序全对" : "✨ 押：全员完美升序";
+      perfectBtn.textContent = solo ? "✨ 押：我的顺序全对" : "✨ 押：全员完美降序";
       perfectBtn.addEventListener("click", () => submitGuess("perfect"));
       btnWrap.appendChild(perfectBtn);
 
@@ -1177,7 +1179,7 @@
       $("btn-replay-flip").classList.remove("hidden");
 
       $("reveal-title").textContent = summary.is_perfect
-        ? "完美升序"
+        ? "完美降序"
         : `翻牌揭晓 · 正序 ${summary.correct_steps} 处，逆序 ${summary.mistakes} 处`;
       $("reveal-subtitle").textContent = `本局全员各得 +${summary.score_delta} 分`
         + (room.scoring === "classic" ? ` · 当前生命 ${room.lives} / 3` : "");

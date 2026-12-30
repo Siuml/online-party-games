@@ -194,7 +194,7 @@ export function evaluateCoopOrder(orderedCards, scoring = "party", currentLives 
   const stepFlags = orderedCards.map(() => true);
 
   for (let i = 1; i < count; i++) {
-    if (orderedCards[i].card_number >= orderedCards[i - 1].card_number) {
+    if (orderedCards[i].card_number <= orderedCards[i - 1].card_number) {
       correctSteps++;
     } else {
       mistakes++;
@@ -210,7 +210,7 @@ export function evaluateCoopOrder(orderedCards, scoring = "party", currentLives 
   const scoreDelta = correctSteps + (isPerfect ? 3 : 0);
 
   // Find biggest outlier (rank deviation between placed index and true sorted rank)
-  const trueSorted = [...orderedCards].sort((a, b) => a.card_number - b.card_number || a.id - b.id);
+  const trueSorted = [...orderedCards].sort((a, b) => b.card_number - a.card_number || a.id - b.id);
   const trueRankMap = new Map();
   trueSorted.forEach((c, idx) => trueRankMap.set(c.id, idx));
 
@@ -275,7 +275,7 @@ export function evaluateCoopOrder(orderedCards, scoring = "party", currentLives 
       let label = "";
       if (target === "perfect") {
         hit = isPerfect;
-        label = "全员完美升序";
+        label = "全员完美降序";
       } else {
         const targetIdx = orderedCards.findIndex(x => String(x.id) === target);
         hit = failedCardIds.has(target);
