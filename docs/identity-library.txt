@@ -3,3 +3,4 @@
 2027-01-01T11:50:39.322Z | P1-ID-LIB | 新增 cloudflare/scripts/test-identity-library.mjs，仅用于独立本地 D1。待验证。 | 未提交
 2027-01-01T11:53:30.385Z | P1-ID-LIB | 修改 web/identity.html、web/identity-library.js、cloudflare/src/routes/identity-library.js：预览直接填开房昵称、拦截提交中的键盘重复操作、检查标识符。初轮本地 D1 接口测试通过；浏览器独立身份发布 36 张，双人两局抽 24 张及计分通过。待复测。 | 未提交
 2027-01-01T11:54:49.270Z | P1-ID-LIB | 完成：本地独立 D1 0008+0010，node cloudflare/scripts/test-identity-library.mjs 权限/草稿/发布/搜索/撤回/删除/重复请求/冲突/上限通过，test-identity.mjs http://127.0.0.1:8797 原回合制 2～8 人通过；Playwright 双身份验证刷新恢复、公开选用、两局计分、房内更换、预览开房昵称、撤回后原房保留通过。语法与 git diff --check 通过。未测试（Not Tested）：线上未迁移或部署，实体手机未测。 | 未提交
+2027-01-01T11:58:52.458Z | P1-ID-LIB | 功能提交 f6e5c1b1312faf9431313a17d7ceb9f4ee9cc83a，正式 D1 隔离应用 0010_identity_library.sql 成功，保留旧 0008 待处理；发布文件语法与 git diff --check 通过。
