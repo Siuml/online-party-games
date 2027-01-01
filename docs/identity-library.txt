@@ -1,0 +1,5 @@
+2027-01-01T11:47:38.926Z | P1-ID-LIB | 新增 cloudflare/migrations/0010_identity_library.sql、cloudflare/src/routes/identity-library.js；修改 cloudflare/src/index.js 和 routes/identity.js，作者凭证、版本校验、私有及公开题库和房间快照抽牌。待验证。 | 未提交
+2027-01-01T11:49:17.978Z | P1-ID-LIB | 新增 web/identity-library.js、web/identity-library.css，修改 web/identity.html、web/identity.js；开始页、房主及编辑器入口，搜索、预览、复制、私有保存、发布撤回和选用。待测试。 | 未提交
+2027-01-01T11:50:39.322Z | P1-ID-LIB | 新增 cloudflare/scripts/test-identity-library.mjs，仅用于独立本地 D1。待验证。 | 未提交
+2027-01-01T11:53:30.385Z | P1-ID-LIB | 修改 web/identity.html、web/identity-library.js、cloudflare/src/routes/identity-library.js：预览直接填开房昵称、拦截提交中的键盘重复操作、检查标识符。初轮本地 D1 接口测试通过；浏览器独立身份发布 36 张，双人两局抽 24 张及计分通过。待复测。 | 未提交
+2027-01-01T11:54:49.270Z | P1-ID-LIB | 完成：本地独立 D1 0008+0010，node cloudflare/scripts/test-identity-library.mjs 权限/草稿/发布/搜索/撤回/删除/重复请求/冲突/上限通过，test-identity.mjs http://127.0.0.1:8797 原回合制 2～8 人通过；Playwright 双身份验证刷新恢复、公开选用、两局计分、房内更换、预览开房昵称、撤回后原房保留通过。语法与 git diff --check 通过。未测试（Not Tested）：线上未迁移或部署，实体手机未测。 | 未提交

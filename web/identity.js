@@ -129,10 +129,10 @@ async function send(action,extra={},manual=false){
       down=new Set(JSON.parse(sessionStorage.getItem(data.id+':'+data.round)||'[]'));
     }
     if(data.deckId && data.deckId===state?.deckId)data.deck=state.deck;
-    preset=matchPreset(data.deck);
+    preset=data.libraryTitle?null:matchPreset(data.deck);
     cards=preset?.cards||data.deck;
     if(action==='deck'||data.phase==='play')$('editor').close();
-    if(action==='deck' && data.deck && !preset){
+    if(action==='deck' && data.deck && !preset && !data.libraryTitle){
       try{localStorage.lastIdentityDeck=JSON.stringify(data.deck)}
       catch{toast('已应用，浏览器空间不足，无法保存到本机')}
     }
@@ -143,6 +143,7 @@ async function send(action,extra={},manual=false){
     history.replaceState(null,'','?room='+data.code);
     if(action==='guess'||action==='deck'||action==='ask'||state.phase!=='play') choosing=false;
     render(action==='ask');
+    return true;
   }catch(e){
     if(controller.signal.aborted && controller.signal.reason!=='timeout')return;
     statusText(state?(navigator.onLine?'同步失败 · 重试':'已离线'):'','error');
@@ -200,6 +201,7 @@ function waiting(players,host,me,standings,title){
           ${!preset?'<option value="" disabled selected>'+title+'</option>':''}
           ${packOptions()}
         </select>
+        <button id="libRoom">题库广场 · 选择社区题库</button>
         <label class="limitRow" for="limit">每人每局可猜错
           <select id="limit">${[2,3,5,0].map(n=>'<option value="'+n+'" '+(state.limit===n?'selected':'')+'>'+(n?n+' 次':'不限')+'</option>').join('')}</select>
         </label>
@@ -243,11 +245,12 @@ function render(clear=false){
   const {players,phase,id,code,round,log}=state;
   const me=players.find(x=>x.id===id),host=players[0]===me,live=phase==='play';
   const standings=players.filter(x=>x.rank||Number.isInteger(x.card)).sort((a,b)=>(a.rank||99)-(b.rank||99));
-  const title=(preset?.title||'自定义')+' · '+cards.length+' 张';
+  const title=esc(state.libraryTitle||preset?.title||'自定义')+' · '+(state.librarySize>24?state.librarySize+' 张中抽 24 张':cards.length+' 张');
   document.body.classList.add('inRoom');
   document.body.classList.toggle('playing',live);
   const prevLog=$('recentLog')?.scrollTop||0;
   const oldRound=$('historyTitle').dataset.round;
+  if(live)$('library').close();
   if(phase==='lobby'||oldRound!==String(round))$('historyBox').close();
   $('historyTitle').dataset.round=round;
   $('historyTitle').textContent='第 '+round+' 局 · 问答记录';

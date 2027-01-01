@@ -1,0 +1,27 @@
+#libOpen,#libRoom,#libFromEditor{width:100%;background:#c8bcff;margin-top:14px}
+#library{width:min(690px,95vw);max-height:90dvh;padding:clamp(14px,3vw,26px);color:var(--ink);border-radius:24px}
+#library h2,#library p{margin:0}
+#library button{font-size:14px;padding:8px 12px}
+#library .libBar{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0 8px}
+#library .libBar button:last-child{margin-left:auto;background:var(--sun)}
+#library button[aria-pressed=true]{background:#b3ebd7}
+#libSearch{margin:16px 0}
+#libGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:14px;padding:3px 0 10px}
+#library .libCard{white-space:normal;text-align:left;background:#fff;padding:14px;overflow-wrap:anywhere}
+#library .libCard:hover{background:#fff0c6}
+#library .libCard b{display:block;font-size:17px;margin:6px 0}
+.libCard span,#libChips span{display:inline-block;padding:3px 9px;background:#eee7ff;border-radius:10px;font-size:13px}
+.libCard:nth-child(3n+2) span{background:#c6f0e2}
+.libCard:nth-child(3n) span{background:#ffe3cb}
+#library small{margin:0}
+#libChips{display:flex;gap:6px;flex-wrap:wrap;max-height:38dvh;overflow:auto;margin:14px 0}
+#libChips span{font-size:15px;background:white;border:1px solid #cfbda9;overflow-wrap:anywhere}
+#libForm label{margin:10px 0 5px;min-width:0;flex:2}
+#libForm label+label{flex:1}
+#library section:not(#libBrowse),#libPages{margin-top:14px}
+#library p{font-size:14px;line-height:1.6;margin-top:12px;overflow-wrap:anywhere}
+#library h3{overflow-wrap:anywhere;margin-bottom:4px}
+#library .libNotice{background:#ffedbd;border-radius:12px;padding:9px}
+#libDelete,#libMsg{color:#a23121}
+#libMsg:empty,#library [hidden]{display:none}
+#library[aria-busy=true] section{pointer-events:none;opacity:.65}

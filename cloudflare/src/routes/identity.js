@@ -1,3 +1,21 @@
+import { validWords } from './identity-library.js';
+function dealLibrary(room){
+  const pool=room.library.words.slice();
+  if(pool.length>24){
+    for(let i=0;i<24;i++){
+      const j=i+random(pool.length-i);
+      [pool[i],pool[j]]=[pool[j],pool[i]];
+    }
+  }
+  room.deck=pool.slice(0,24).map(name=>({name,img:''}));
+  room.deckId=crypto.randomUUID();
+}
+function setLibrary(room,source){
+  if(!source||typeof source.title!=='string'||!source.title.trim()||source.title.length>30||!validWords(source.words,8))return '题库需要 8～500 张不重复的牌';
+  room.library={title:source.title.trim(),words:source.words};
+  room.phase='lobby';
+  dealLibrary(room);
+}
 const random = n => Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * n);
 const clean = (s,n) => typeof s==='string' ? s.trim().slice(0,n) : '';
 const ACTION_MS=45000, ANSWER_MS=20000;
@@ -83,6 +101,8 @@ function play(room, me, b, now) {
     return;
   }
   if(b.action==='deck' && me===p[0] && room.phase!=='play'){
+    if(b.library)return setLibrary(room,b.library);
+    delete room.library;
     if(b.deck!==null){
       if(!Array.isArray(b.deck)||b.deck.length<8||b.deck.length>24) return '需要 8～24 张牌';
       const names=new Set(), items=[];
@@ -101,6 +121,7 @@ function play(room, me, b, now) {
   }
   const size=room.deck?.length??24;
   if(b.action==='start' && me===p[0] && room.phase!=='play' && p.length>=2){
+    if(room.library)dealLibrary(room);
     const deck=Array.from({length:size},(_,i)=>i);
     room.phase='play';
     room.round++;
@@ -184,6 +205,10 @@ export function registerIdentity(app){
       }else{
         if(!me) return fail('已离开房间');
       }
+      if(create && b.library){
+        const error=setLibrary(room,b.library);
+        if(error)return fail(error);
+      }
       room.limit??=3;
       const changed=expireTurns(room,now);
       const move=!create&&!join&&b.action!=='sync';
@@ -210,7 +235,8 @@ export function registerIdentity(app){
       if(late)return fail('本回合已结束，请等待同步');
       // Cache card images on the client for the lifetime of this deck.
       if(room.deckId && b.deckId===room.deckId) delete room.deck;
-      return c.json({...room,code,rev,serverTime:Date.now(),id:me.id,token:me.token,players:p.map(({token,...x})=>{
+      const {library,...view}=room;
+      return c.json({...view,libraryTitle:library?.title,librarySize:library?.words.length,code,rev,serverTime:Date.now(),id:me.id,token:me.token,players:p.map(({token,...x})=>{
         if(x.id!==me.id)delete x.wrong;
         if(room.phase==='lobby'||(x.id===me.id && !x.rank && room.phase!=='over')) delete x.card;
         return x;

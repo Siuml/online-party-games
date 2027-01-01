@@ -1,3 +1,4 @@
+import { registerLibrary } from './routes/identity-library.js';
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { registerDrawRoutes } from "./routes/draw.js";
@@ -15,6 +16,7 @@ registerWerewolfRoutes(app);
 registerAnimeRoutes(app);
 registerItoRoutes(app);
 registerIdentity(app);
+registerLibrary(app);
 
 app.all("/api/*", (c) => c.json({ ok: false, message: "API endpoint not found" }, 404));
 

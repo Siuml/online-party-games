@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>贴贴猜猜 · 小小的面包</title>
 <link rel="stylesheet" href="identity.css?v=8">
+<link rel="stylesheet" href="identity-library.css?v=1">
 <header><a href="/#games">‹　游戏大厅</a><button hidden id="connection" aria-live="polite" title="点击重新同步"></button><button id="help">玩法说明</button></header>
 <main>
 <section id="home">
@@ -35,6 +36,7 @@
 <div class="split">或加入朋友的房间</div>
 <div class="row"><input id="code" inputmode="numeric" maxlength="6" aria-label="房间号" placeholder="6 位房间号"><button id="join">加入</button></div>
 </form>
+<button id="libOpen">题库广场 · 创建与选用</button>
 <small>2 – 8 人　·　31 套内置牌组 / 自定义　·　多人在线</small>
 </div></section>
 <section id="game" hidden></section></main>
@@ -47,7 +49,7 @@
     <button class="primary" id="watch">看四人定格演示 · 23 帧</button>
     <p class="goal">大家都看得到你的牌，只有你看不到。越早猜中，得分越高。</p>
     <ol>
-      <li><b>发牌</b>　2～8 人入座，房主开局。房主可选 31 套主题牌组（每套 24 张），点「编辑当前牌组」可修改牌名或配图，保留 8～24 张。每人一张，互不重复。</li>
+      <li><b>发牌</b>　2～8 人入座，房主开局。房主可在题库广场选用公开或自己的题库，超过 24 张时每局随机抽 24 张。也可选 31 套主题牌组（每套 24 张），点「编辑当前牌组」可修改牌名或配图，保留 8～24 张。每人一张，互不重复。</li>
       <li><b>轮流行动</b>　每局随机排好顺序，按座位从左到右循环。轮到你时，45 秒内提问或猜身份，二选一。超时跳过。</li>
       <li><b>提问</b>　问一个是非题，其他玩家有 20 秒回答。以第一条「是」「否」或「不确定」为准，无人回答也换下一位。点「问答记录」可筛选自己的提问或回答。</li>
       <li><b>翻牌排除</b>　随时点牌排除，再点恢复。标记仅自己可见，猜错的牌自动排除。</li>
@@ -76,7 +78,36 @@
 <details><summary>卡片预览 · 点卡片配图或换图</summary><div id="previews"></div></details>
 <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 <p id="hint" role="alert"></p>
+<button id="libFromEditor">另存为题库 · 仅牌名</button>
 <button id="apply" class="primary">保存并应用到房间</button>
+</dialog>
+<dialog id="library" aria-labelledby="libTitle">
+  <div class="tools"><h2 id="libTitle">题库广场</h2><button id="libClose">关闭</button></div>
+  <section id="libBrowse">
+    <div class="libBar"><button id="libPublic">全部公开</button><button id="libMine">我的题库</button><button id="libNew">＋ 新建</button></div>
+    <form class="row" id="libSearch"><input id="libQuery" maxlength="40" aria-label="搜索题库名或作者" placeholder="搜索题库名或作者"><button>搜索</button></form>
+    <div id="libGrid"></div>
+    <div class="tools" id="libPages"><button id="libPrev">上一页</button><b id="libPage"></b><button id="libNext">下一页</button></div>
+  </section>
+  <section id="libDetail" hidden>
+    <button class="libBack">‹ 返回列表</button>
+    <h3 id="libName"></h3><p id="libInfo"></p>
+    <div id="libChips"></div>
+    <p id="libRule"></p>
+    <label id="libNickRow">开房昵称<input id="libNick" maxlength="10" placeholder="起个名字吧"></label>
+    <div class="libBar"><button id="libEdit">编辑</button><button id="libCopy">复制为新题库</button><button id="libUse">选用</button></div>
+  </section>
+  <section id="libForm" hidden>
+    <button class="libBack">‹ 返回列表</button>
+    <div class="row"><label>题库名<input id="libHeading" placeholder="例如：周末去哪里" maxlength="30"></label><label>作者署名<input id="libAuthor" maxlength="12"></label></div>
+    <label for="libWords">身份牌 · 每行一张</label>
+    <textarea id="libWords" rows="8" maxlength="10000" placeholder="输入或粘贴牌名，每个最多 16 个字符"></textarea>
+    <div class="tools"><b id="libCount"></b><button id="libUnique">去除重复</button></div>
+    <p>草稿可存 1～500 张，满 8 张即可公开。超过 24 张时每局随机抽取 24 张。</p>
+    <p class="libNotice">仅此浏览器能管理你的作品，清除网站数据会失去管理权。公开后所有人都能查看和使用牌名及署名。</p>
+    <div class="libBar"><button id="libDelete">删除</button><button id="libSave">存为私有</button><button id="libPublish">公开发布</button></div>
+  </section>
+  <p id="libMsg" role="status"></p>
 </dialog>
 <dialog id="historyBox" aria-labelledby="historyTitle">
 <div class="tools"><h2 id="historyTitle">问答记录</h2><button id="closeHistory">关闭</button></div>
@@ -84,4 +115,4 @@
 <div id="fullLog"></div>
 </dialog>
 <div role="status" id="toast" hidden></div>
-<script src="identity-art.js?v=1"></script><script src="identity-packs.js?v=2"></script><script src="identity.js?v=8"></script><script src="game-replay.js?v=3"></script><script src="identity-demo.js?v=3"></script></html>
+<script src="identity-art.js?v=1"></script><script src="identity-packs.js?v=2"></script><script src="identity.js?v=9"></script><script src="identity-library.js?v=1"></script><script src="game-replay.js?v=3"></script><script src="identity-demo.js?v=3"></script></html>
