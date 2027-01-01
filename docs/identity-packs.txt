@@ -1,2 +1,3 @@
 2027-01-01T04:16:42.504Z | P1-ID-PACKS | 修改 web/identity-packs.js、web/identity.html，新增 14 套 336 张，更新数量及资源版本；记录 docs/identity-packs.txt。数量、长度、图标、重名检查通过。未提交。
 2027-01-01T04:17:22.830Z | P1-ID-PACKS | 14 套本地 SQLite 双人路由验证通过：选项生成、同步、发牌、猜中计分、裁剪至 8 张；node --check、git diff --check 通过。未测试（Not Tested）：浏览器及线上，限本地数据与接口验证。未提交。
+2027-01-01T04:22:50.055Z | P1-ID-PACKS | 功能提交 f05a5be196885a172717478e94d75b39c2ab16ed；核对原有 17 套未变，31 套各 24 张，限定发布范围，git diff --check 通过。
